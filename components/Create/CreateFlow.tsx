@@ -7,15 +7,13 @@ import { ReviewScreen } from "@/components/Create/ReviewScreen";
 import { ShareSuccessOverlay } from "@/components/Share/ShareSuccessOverlay";
 import { useCreateQuest } from "@/context/CreateQuestContext";
 import { useQuest } from "@/hooks/useQuest";
-import { buildVideoStoragePath, uploadVideo } from "@/lib/firebase/upload";
+import {
+  buildPhotoStoragePath,
+  uploadPhoto,
+} from "@/lib/firebase/upload";
 import { generateId } from "@/utils/id";
-import type { VideoAsset } from "@/types/video";
+import type { PhotoAsset } from "@/types/photo";
 
-/**
- * START/ENDフローのオーバーレイ制御。
- * 投稿時に動画をFirebase Storageへアップロードし、blob:URLを永続URL(https)へ差し替える。
- * これによりフィード/リロード後も黒画面にならない。
- */
 export function CreateFlow() {
   const flow = useCreateQuest();
   const { publishStartQuest, completeEndQuest } = useQuest();
@@ -25,27 +23,33 @@ export function CreateFlow() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  const handleRecorded = (video: VideoAsset) => {
-    flow.completeRecording(video);
+  const handleCaptured = (photo: PhotoAsset) => {
+    flow.completePhoto(photo);
   };
 
-  /** blob:URLから実データを取得し、Storageへアップして永続URLを持つVideoAssetを返す */
-  const uploadAndGetVideoAsset = async (
-    video: VideoAsset,
+  const uploadAndGetPhotoAsset = async (
+    photo: PhotoAsset,
     questId: string,
     kind: "start" | "end",
-  ): Promise<VideoAsset> => {
-    const response = await fetch(video.uri);
+  ): Promise<PhotoAsset> => {
+    const response = await fetch(photo.uri);
     const blob = await response.blob();
-    const contentType = blob.type || "video/webm";
-    const path = buildVideoStoragePath("user_me", questId, kind);
-    const { downloadUrl } = await uploadVideo({ file: blob, path, contentType });
-    return { ...video, uri: downloadUrl };
+    const contentType = blob.type || "image/jpeg";
+    const path = buildPhotoStoragePath("user_me", questId, kind);
+
+    const { downloadUrl } = await uploadPhoto({
+      file: blob,
+      path,
+      contentType,
+    });
+
+    return { ...photo, uri: downloadUrl };
   };
 
   const handlePost = async () => {
-    if (!flow.recordedVideo) return;
-    const video = flow.recordedVideo;
+    if (!flow.recordedPhoto) return;
+
+    const photo = flow.recordedPhoto;
     const postedQuestName = flow.questName.trim();
 
     setUploading(true);
@@ -54,22 +58,37 @@ export function CreateFlow() {
     try {
       if (flow.mode === "start") {
         const questId = generateId("quest");
-        const uploaded = await uploadAndGetVideoAsset(video, questId, "start");
-        publishStartQuest({ questName: postedQuestName, startVideo: uploaded });
+        const uploaded = await uploadAndGetPhotoAsset(photo, questId, "start");
+
+        publishStartQuest({
+          questId,
+          questName: postedQuestName,
+          startPhoto: uploaded,
+        });
+
         flow.reset();
         setSharedQuestName(postedQuestName);
         setShareOpen(true);
       } else if (flow.mode === "end" && flow.endingQuestId) {
         const questId = flow.endingQuestId;
-        const uploaded = await uploadAndGetVideoAsset(video, questId, "end");
-        completeEndQuest({ questId, endVideo: uploaded });
+        const uploaded = await uploadAndGetPhotoAsset(photo, questId, "end");
+
+        completeEndQuest({
+          questId,
+          endPhoto: uploaded,
+        });
+
         flow.reset();
         setSharedQuestName(postedQuestName);
         setShareOpen(true);
       }
     } catch (error) {
-      console.error("[TRUZ] upload failed:", error);
-      const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+      console.error("[TRUZ] photo upload failed:", error);
+      const detail =
+        error instanceof Error
+          ? `${error.name}: ${error.message}`
+          : String(error);
+
       setUploadError(`アップロード失敗: ${detail}`);
     } finally {
       setUploading(false);
@@ -87,22 +106,30 @@ export function CreateFlow() {
       />
 
       {flow.step === "camera" ? (
-        <CameraLauncher kind={flow.mode} onRecorded={handleRecorded} onClose={flow.close} />
+        <CameraLauncher
+          kind={flow.mode}
+          onRecordedPhoto={handleCaptured}
+          onClose={flow.close}
+        />
       ) : null}
 
-      {flow.step === "review" && flow.recordedVideo ? (
+      {flow.step === "review" && flow.recordedPhoto ? (
         <div className="fixed inset-0 z-50 mx-auto max-w-md">
           <ReviewScreen
             questName={flow.questName.trim()}
-            video={flow.recordedVideo}
+            photo={flow.recordedPhoto}
             onBack={flow.backToCamera}
             onPost={handlePost}
           />
+
           {uploading ? (
             <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60">
-              <p className="font-mono text-sm tracking-wider text-white">Uploading…</p>
+              <p className="font-mono text-sm tracking-wider text-white">
+                Uploading…
+              </p>
             </div>
           ) : null}
+
           {uploadError ? (
             <div className="absolute inset-x-4 bottom-24 z-50 rounded-control bg-danger/90 px-4 py-3 text-center text-xs font-semibold text-white">
               {uploadError}

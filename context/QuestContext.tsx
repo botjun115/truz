@@ -1,13 +1,12 @@
-"use client";
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { usePersistentActiveQuest } from "@/hooks/usePersistentActiveQuest";
 import type { Quest } from "@/types/quest";
-import type { VideoAsset } from "@/types/video";
+import type { PhotoAsset } from "@/types/photo";
 
 interface CompleteQuestInput {
   questId: string;
-  endVideo: VideoAsset;
+  endPhoto: PhotoAsset;
 }
 
 interface QuestContextValue {
@@ -34,7 +33,7 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
   );
 
   const completeQuest = useCallback(
-    ({ questId, endVideo }: CompleteQuestInput) => {
+    ({ questId, endPhoto }: CompleteQuestInput) => {
       if (!activeQuest || activeQuest.id !== questId) return;
 
       const endTimestamp = Date.now();
@@ -42,7 +41,7 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
       const completed: Quest = {
         ...activeQuest,
         status: "completed",
-        endVideo,
+        endPhoto,
         endTimestamp,
         durationMs: Math.max(0, endTimestamp - activeQuest.startTimestamp),
       };

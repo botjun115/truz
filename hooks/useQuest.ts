@@ -1,19 +1,19 @@
-"use client";
 
 import { useCallback } from "react";
 import { useQuestContext } from "@/context/QuestContext";
 import type { Quest } from "@/types/quest";
-import type { VideoAsset } from "@/types/video";
+import type { PhotoAsset } from "@/types/photo";
 import { generateId } from "@/utils/id";
 
 export interface PublishStartQuestInput {
+  questId?: string;
   questName: string;
-  startVideo: VideoAsset;
+  startPhoto: PhotoAsset;
 }
 
 export interface CompleteEndQuestInput {
   questId: string;
-  endVideo: VideoAsset;
+  endPhoto: PhotoAsset;
 }
 
 export interface UseQuestResult {
@@ -22,26 +22,24 @@ export interface UseQuestResult {
   completeEndQuest: (input: CompleteEndQuestInput) => void;
 }
 
-/**
- * START Questの公開(active化)と、END動画付与によるCOMPLETED化を担う。
- * (Phase 2は擬似アップロードのため、ローカルのContextにのみ反映)
- */
 export function useQuest(): UseQuestResult {
   const { quests, addQuest, completeQuest } = useQuestContext();
 
   const publishStartQuest = useCallback(
-    ({ questName, startVideo }: PublishStartQuestInput): Quest => {
+    ({ questId, questName, startPhoto }: PublishStartQuestInput): Quest => {
       const now = Date.now();
+
       const quest: Quest = {
-        id: generateId("quest"),
+        id: questId ?? generateId("quest"),
         questName,
         status: "active",
-        startVideo,
-        endVideo: null,
+        startPhoto,
+        endPhoto: null,
         startTimestamp: now,
         endTimestamp: null,
         durationMs: null,
       };
+
       addQuest(quest);
       return quest;
     },
@@ -49,8 +47,8 @@ export function useQuest(): UseQuestResult {
   );
 
   const completeEndQuest = useCallback(
-    ({ questId, endVideo }: CompleteEndQuestInput) => {
-      completeQuest({ questId, endVideo });
+    ({ questId, endPhoto }: CompleteEndQuestInput) => {
+      completeQuest({ questId, endPhoto });
     },
     [completeQuest],
   );

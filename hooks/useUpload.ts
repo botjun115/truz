@@ -1,8 +1,17 @@
+
 "use client";
 
 import { useCallback, useState } from "react";
-import type { UploadResult, UploadVideoInput } from "@/lib/firebase/upload";
-import { notImplemented } from "@/utils/errors";
+import {
+  ref,
+  uploadBytesResumable,
+  getDownloadURL,
+} from "firebase/storage";
+import { storage } from "@/lib/firebase";
+import type {
+  UploadResult,
+  UploadPhotoInput,
+} from "@/lib/firebase/upload";
 
 export type UploadStatus = "idle" | "uploading" | "done" | "error";
 
@@ -10,21 +19,69 @@ export interface UseUploadResult {
   status: UploadStatus;
   progress: number;
   error: string | null;
-  upload: (input: UploadVideoInput) => Promise<UploadResult>;
+  upload: (input: UploadPhotoInput) => Promise<UploadResult>;
   reset: () => void;
 }
 
-/** 動画アップロード。アップロードロジックはPhase 2で実装する。 */
 export function useUpload(): UseUploadResult {
   const [status, setStatus] = useState<UploadStatus>("idle");
-  const [progress] = useState(0);
-  const [error] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [error, setError] = useState<string | null>(null);
 
   const upload = useCallback(
-    async (_input: UploadVideoInput) => notImplemented("useUpload.upload"),
+    async (input: UploadPhotoInput): Promise<UploadResult> => {
+      setStatus("uploading");
+      setProgress(0);
+      setError(null);
+
+      try {
+        const storageRef = ref(storage, input.path);
+
+        const uploadTask = uploadBytesResumable(
+          storageRef,
+          input.file,
+          { contentType: input.contentType },
+        );
+
+        await new Promise<void>((resolve, reject) => {
+          uploadTask.on(
+            "state_changed",
+            (snapshot) => {
+              const percentage =
+                (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+
+              setProgress(Math.round(percentage));
+            },
+            reject,
+            resolve,
+          );
+        });
+
+        const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref);
+
+        setStatus("done");
+
+        return {
+          downloadUrl,
+          path: input.path,
+        };
+      } catch (e) {
+        const message =
+          e instanceof Error ? e.message : "アップロードに失敗しました";
+
+        setError(message);
+        setStatus("error");
+        throw e;
+      }
+    },
     [],
   );
-  const reset = useCallback(() => setStatus("idle"), []);
+
+  const reset = useCallback(() => {
+    setStatus("idle");
+    setProgress(0);
+    setError(null);
+  }, []);
 
   return { status, progress, error, upload, reset };
 }

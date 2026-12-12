@@ -20,7 +20,7 @@ export function ProfileScreen() {
   const router = useRouter();
 
   const myPosts = useMemo(
-    () => quests.filter((quest) => quest.startVideo !== null),
+    () => quests.filter((quest) => quest.startPhoto !== null),
     [quests],
   );
 

@@ -1,10 +1,8 @@
-"use client";
 
 import { motion } from "framer-motion";
 import { Square } from "lucide-react";
 import { Timer } from "@/components/Timer/Timer";
 import { VideoPlaceholder } from "@/components/Video/VideoPlaceholder";
-import { VideoPlayer } from "@/components/Video/VideoPlayer";
 import { EASE } from "@/constants/animation";
 import type { Quest } from "@/types/quest";
 
@@ -13,11 +11,6 @@ export interface ActiveQuestCardProps {
   onEnd: () => void;
 }
 
-/**
- * 進行中クエストのコンパクトなバナーカード。
- * 小さなSTART動画プレビュー + タイトル + 経過タイマー + 右端に終了ボタン。
- * 大きな2カラムやTAP TO ENDの大枠は出さない。
- */
 export function ActiveQuestCard({ quest, onEnd }: ActiveQuestCardProps) {
   return (
     <motion.article
@@ -27,8 +20,12 @@ export function ActiveQuestCard({ quest, onEnd }: ActiveQuestCardProps) {
       className="my-4 flex items-center gap-3 rounded-card border border-line bg-surface p-3 shadow-card"
     >
       <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-media bg-surface-2">
-        {quest.startVideo ? (
-          <VideoPlayer src={quest.startVideo.uri} poster={quest.startVideo.posterUri ?? undefined} />
+        {quest.startPhoto ? (
+          <img
+            src={quest.startPhoto.uri}
+            alt="Quest start"
+            className="h-full w-full object-cover"
+          />
         ) : (
           <VideoPlaceholder />
         )}
