@@ -10,7 +10,7 @@ export interface ReviewScreenProps {
   questName: string;
   photo: PhotoAsset;
   onBack: () => void;
-  onPost: () => void;
+  onPost: () => void | Promise<void>;
 }
 
 export function ReviewScreen({
@@ -21,9 +21,13 @@ export function ReviewScreen({
 }: ReviewScreenProps) {
   const [isPosting, setIsPosting] = useState(false);
 
-  const handlePost = () => {
+  const handlePost = async () => {
     setIsPosting(true);
-    onPost();
+    try {
+      await onPost();
+    } catch {
+      setIsPosting(false);
+    }
   };
 
   return (

@@ -7,10 +7,12 @@ import {
   uploadBytesResumable,
   getDownloadURL,
 } from "firebase/storage";
-import { storage } from "@/lib/firebase";
-import type {
-  UploadResult,
-  UploadPhotoInput,
+import { storage } from "@/lib/firebase/firebase";
+import {
+  formatStorageError,
+  readStorageError,
+  type UploadResult,
+  type UploadPhotoInput,
 } from "@/lib/firebase/upload";
 
 export type UploadStatus = "idle" | "uploading" | "done" | "error";
@@ -66,10 +68,9 @@ export function useUpload(): UseUploadResult {
           path: input.path,
         };
       } catch (e) {
-        const message =
-          e instanceof Error ? e.message : "アップロードに失敗しました";
-
-        setError(message);
+        const detail = readStorageError(e);
+        console.error("[TRUZ] photo upload failed:", detail);
+        setError(formatStorageError(detail));
         setStatus("error");
         throw e;
       }

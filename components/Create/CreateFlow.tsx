@@ -9,6 +9,8 @@ import { useCreateQuest } from "@/context/CreateQuestContext";
 import { useQuest } from "@/hooks/useQuest";
 import {
   buildPhotoStoragePath,
+  formatStorageError,
+  readStorageError,
   uploadPhoto,
 } from "@/lib/firebase/upload";
 import { generateId } from "@/utils/id";
@@ -83,13 +85,10 @@ export function CreateFlow() {
         setShareOpen(true);
       }
     } catch (error) {
-      console.error("[TRUZ] photo upload failed:", error);
-      const detail =
-        error instanceof Error
-          ? `${error.name}: ${error.message}`
-          : String(error);
-
-      setUploadError(`アップロード失敗: ${detail}`);
+      const detail = readStorageError(error);
+      console.error("[TRUZ] photo upload failed:", detail);
+      setUploadError(`アップロード失敗: ${formatStorageError(detail)}`);
+      throw error;
     } finally {
       setUploading(false);
     }
