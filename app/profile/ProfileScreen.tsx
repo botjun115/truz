@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { PrivateArchive } from "@/components/Profile/PrivateArchive";
 import { ProfileHeader } from "@/components/Profile/ProfileHeader";
 import { ProfilePostGrid } from "@/components/Profile/ProfilePostGrid";
 import { SponsoredSlot } from "@/components/Profile/SponsoredSlot";
@@ -42,6 +43,10 @@ export function ProfileScreen() {
           {hydrated ? (
             <ProfilePostGrid quests={myPosts} onSelect={() => router.push("/")} />
           ) : null}
+        </div>
+
+        <div className="mt-6 px-5">
+          <PrivateArchive />
         </div>
       </main>
       <NavigationBar />

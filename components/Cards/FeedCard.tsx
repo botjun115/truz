@@ -2,18 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Heart, MessageCircle } from "lucide-react";
+import { usePostComments } from "@/hooks/usePostComments";
 import type { FeedItem } from "@/types/feed";
 
 export interface FeedCardProps {
   item: FeedItem;
   index?: number;
   footer?: React.ReactNode;
-}
-
-interface LocalComment {
-  id: string;
-  author: string;
-  text: string;
 }
 
 type UnknownRecord = Record<string, unknown>;
@@ -94,44 +89,19 @@ function getInitial(name: string): string {
 }
 const STORAGE_KEY = "truz-feed-interactions-v1";
 
-interface SavedInteractions {
-  liked: boolean;
-  comments: LocalComment[];
-}
-
-function loadInteractions(postId: string): SavedInteractions {
+function loadLiked(postId: string): boolean {
   try {
     const saved = localStorage.getItem(`${STORAGE_KEY}:${postId}`);
 
-    if (!saved) {
-      return { liked: false, comments: [] };
-    }
+    if (!saved) return false;
 
     const parsed: unknown = JSON.parse(saved);
 
-    if (typeof parsed !== "object" || parsed === null) {
-      return { liked: false, comments: [] };
-    }
+    if (typeof parsed !== "object" || parsed === null) return false;
 
-    const data = parsed as Record<string, unknown>;
-
-    const comments = Array.isArray(data.comments)
-      ? data.comments.filter(
-          (comment): comment is LocalComment =>
-            typeof comment === "object" &&
-            comment !== null &&
-            typeof (comment as LocalComment).id === "string" &&
-            typeof (comment as LocalComment).author === "string" &&
-            typeof (comment as LocalComment).text === "string",
-        )
-      : [];
-
-    return {
-      liked: data.liked === true,
-      comments,
-    };
+    return (parsed as Record<string, unknown>).liked === true;
   } catch {
-    return { liked: false, comments: [] };
+    return false;
   }
 }
 
@@ -312,34 +282,32 @@ export function FeedCard({
   const [liked, setLiked] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentText, setCommentText] = useState("");
-  const [comments, setComments] = useState<LocalComment[]>([]);
   const [hydratedFor, setHydratedFor] = useState<string | null>(null);
-  
+  const {
+    comments,
+    loading: commentsLoading,
+    error: commentsError,
+    submitting: commentSubmitting,
+    submit: submitPostComment,
+  } = usePostComments(item.id);
+
   useEffect(() => {
-    const saved = loadInteractions(item.id);
-  
-    setLiked(saved.liked);
-    setComments(saved.comments);
+    setLiked(loadLiked(item.id));
     setHydratedFor(item.id);
   }, [item.id]);
-  
+
   useEffect(() => {
     if (hydratedFor !== item.id) return;
-  
-    const saved: SavedInteractions = {
-      liked,
-      comments,
-    };
-  
+
     try {
       localStorage.setItem(
         `${STORAGE_KEY}:${item.id}`,
-        JSON.stringify(saved),
+        JSON.stringify({ liked }),
       );
     } catch (error) {
       console.error("[TRUZ] Failed to save interactions:", error);
     }
-  }, [item.id, liked, comments, hydratedFor]);
+  }, [item.id, liked, hydratedFor]);
 
   const displayedCommentCount =
     initialCommentCount + comments.length;
@@ -347,24 +315,20 @@ const toggleLike = () => {
   setLiked((current) => !current);
 };
 
-  const submitComment = () => {
+  const submitComment = async () => {
     const trimmed = commentText.trim();
 
-    if (!trimmed) {
+    if (!trimmed || commentSubmitting) {
       return;
     }
 
-    setComments((current) => [
-      ...current,
-      {
-        id: `${Date.now()}-${Math.random()}`,
-        author: "You",
-        text: trimmed,
-      },
-    ]);
-
-    setCommentText("");
-    setCommentsOpen(true);
+    try {
+      await submitPostComment(trimmed);
+      setCommentText("");
+      setCommentsOpen(true);
+    } catch {
+      setCommentsOpen(true);
+    }
   };
 
   return (
@@ -460,6 +424,14 @@ const toggleLike = () => {
 
       {commentsOpen && (
         <section className="mt-5 border-t border-white/10 pt-4">
+          {commentsLoading && comments.length === 0 ? (
+            <p className="mb-4 text-[15px] text-white/55">Loading…</p>
+          ) : null}
+
+          {commentsError ? (
+            <p className="mb-4 text-[15px] text-white/55">{commentsError}</p>
+          ) : null}
+
           {comments.length > 0 && (
             <div className="mb-4 space-y-3">
               {comments.map((comment) => (
@@ -497,7 +469,7 @@ const toggleLike = () => {
 
             <button
               type="button"
-              disabled={!commentText.trim()}
+              disabled={!commentText.trim() || commentSubmitting}
               onClick={submitComment}
               className="rounded-full bg-white px-5 py-3 text-[15px] font-bold text-black disabled:cursor-not-allowed disabled:opacity-35"
             >

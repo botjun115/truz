@@ -13,3 +13,6 @@ export const questDocPath = (questId: string): string => `${COLLECTIONS.quests}/
 
 export const userNotificationsPath = (userId: string): string =>
   `${COLLECTIONS.users}/${userId}/${COLLECTIONS.notifications}`;
+
+export const postCommentsPath = (postId: string): string =>
+  `${COLLECTIONS.feed}/${postId}/comments`;
