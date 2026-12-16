@@ -1,8 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Bell, Home, Search, User, type LucideIcon } from "lucide-react";
 import { FloatingButton } from "@/components/Buttons/FloatingButton";
+import { CreateMenu } from "@/components/Create/CreateMenu";
+import { TextPostComposer } from "@/components/Create/TextPostComposer";
 import { useCreateQuest } from "@/context/CreateQuestContext";
 import { ROUTES } from "@/constants/routes";
 
@@ -51,6 +54,8 @@ export function NavigationBar() {
   const pathname = usePathname();
   const router = useRouter();
   const { openSheet } = useCreateQuest();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
 
   const navigate = (href: string) => router.push(href);
 
@@ -60,11 +65,24 @@ export function NavigationBar() {
         {LEFT_TABS.map((tab) => (
           <NavLink key={tab.href} tab={tab} active={pathname === tab.href} onNavigate={navigate} />
         ))}
-        <FloatingButton onClick={openSheet} ariaLabel="Start quest" />
+        <FloatingButton onClick={() => setMenuOpen(true)} ariaLabel="Create" />
         {RIGHT_TABS.map((tab) => (
           <NavLink key={tab.href} tab={tab} active={pathname === tab.href} onNavigate={navigate} />
         ))}
       </div>
+      <CreateMenu
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        onTextPost={() => {
+          setMenuOpen(false);
+          setComposerOpen(true);
+        }}
+        onQuest={() => {
+          setMenuOpen(false);
+          openSheet();
+        }}
+      />
+      <TextPostComposer open={composerOpen} onClose={() => setComposerOpen(false)} />
     </nav>
   );
 }
