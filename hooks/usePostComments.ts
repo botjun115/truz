@@ -10,8 +10,10 @@ import {
   query,
   serverTimestamp,
 } from "firebase/firestore";
+import { useAuth } from "@/context/AuthContext";
 import { COLLECTIONS } from "@/lib/firebase/collections";
 import { db } from "@/lib/firebase/firebase";
+import { AUTHOR_NAME_MAX_LENGTH } from "@/lib/textPost";
 import { loadProfile } from "@/lib/profileStorage";
 
 export interface PostComment {
@@ -53,6 +55,7 @@ function commentErrorMessage(error: unknown, action: "read" | "write"): string {
 }
 
 export function usePostComments(postId: string): UsePostCommentsResult {
+  const { user, status } = useAuth();
   const [comments, setComments] = useState<PostComment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -92,14 +95,19 @@ export function usePostComments(postId: string): UsePostCommentsResult {
   const submit = async (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || submitting) return;
+    if (status !== "authenticated" || !user) {
+      setError("ログインしていないためコメントを保存できません。");
+      throw new Error("Not signed in.");
+    }
 
     setSubmitting(true);
 
     try {
       const profile = loadProfile();
+      const authorName = (profile.name.trim() || "You").slice(0, AUTHOR_NAME_MAX_LENGTH);
       await addDoc(commentsCollection(postId), {
-        authorId: profile.id,
-        authorName: profile.name,
+        authorId: user.id,
+        authorName,
         text: trimmed,
         createdAt: serverTimestamp(),
       });
