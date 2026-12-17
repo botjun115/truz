@@ -1,0 +1,96 @@
+import "server-only";
+
+import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { ServerConfigError } from "@/lib/server/errors";
+
+export interface R2Config {
+  accountId: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  bucketName: string;
+}
+
+const ACCOUNT_ID_PATTERN = /^[a-f0-9]{32}$/i;
+const BUCKET_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
+
+let client: S3Client | null = null;
+let clientAccountId = "";
+
+export function readR2Config(): R2Config {
+  const accountId = process.env.R2_ACCOUNT_ID?.trim() ?? "";
+  const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim() ?? "";
+  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim() ?? "";
+  const bucketName = process.env.R2_BUCKET_NAME?.trim() ?? "";
+
+  if (!accountId || !accessKeyId || !secretAccessKey || !bucketName) {
+    throw new ServerConfigError("R2 is not configured.");
+  }
+  if (!ACCOUNT_ID_PATTERN.test(accountId) || !BUCKET_NAME_PATTERN.test(bucketName)) {
+    throw new ServerConfigError("R2 configuration is invalid.");
+  }
+
+  return { accountId, accessKeyId, secretAccessKey, bucketName };
+}
+
+export function publicObjectUrl(key: string): string {
+  const base = process.env.R2_PUBLIC_BASE_URL?.trim().replace(/\/+$/, "") ?? "";
+  if (!base) {
+    throw new ServerConfigError(
+      "R2_PUBLIC_BASE_URL is not configured.",
+      "public-url-not-configured",
+    );
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(base);
+  } catch {
+    throw new ServerConfigError("R2_PUBLIC_BASE_URL is invalid.", "public-url-not-configured");
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new ServerConfigError("R2_PUBLIC_BASE_URL is invalid.", "public-url-not-configured");
+  }
+  if (!key.startsWith("users/") || key.includes("..") || key.includes("\\")) {
+    throw new ServerConfigError("R2 object key is invalid.", "public-url-not-configured");
+  }
+
+  const encodedKey = key.split("/").map((segment) => encodeURIComponent(segment)).join("/");
+  return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}/${encodedKey}`;
+}
+
+function getR2Client(config: R2Config): S3Client {
+  if (!client || clientAccountId !== config.accountId) {
+    client = new S3Client({
+      region: "auto",
+      endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
+      credentials: {
+        accessKeyId: config.accessKeyId,
+        secretAccessKey: config.secretAccessKey,
+      },
+      requestChecksumCalculation: "WHEN_REQUIRED",
+      responseChecksumValidation: "WHEN_REQUIRED",
+    });
+    clientAccountId = config.accountId;
+  }
+  return client;
+}
+
+export async function createPresignedUpload(input: {
+  key: string;
+  contentType: string;
+  size: number;
+  expiresInSeconds: number;
+}): Promise<string> {
+  const config = readR2Config();
+  const command = new PutObjectCommand({
+    Bucket: config.bucketName,
+    Key: input.key,
+    ContentType: input.contentType,
+    ContentLength: input.size,
+  });
+
+  return getSignedUrl(getR2Client(config), command, {
+    expiresIn: input.expiresInSeconds,
+  });
+}

@@ -30,6 +30,15 @@ export function TextPostCard({ post }: { post: TextPost }) {
           {formatPostedAt(post.createdAt)}
         </time>
       </header>
+      {post.photoUrl ? (
+        <div className="relative mb-3 aspect-[9/16] overflow-hidden rounded-media bg-black">
+          <img
+            src={post.photoUrl}
+            alt={post.text}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        </div>
+      ) : null}
       <p className="whitespace-pre-wrap text-[16px] leading-6 text-white/85">{post.text}</p>
       <button
         type="button"

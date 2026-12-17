@@ -11,12 +11,34 @@ import { useAuth } from "@/context/AuthContext";
 import { useQuestContext } from "@/context/QuestContext";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
 import { useUserProfile } from "@/hooks/useUserProfile";
-import { formatPostedAt } from "@/lib/textPost";
+import { formatPostedAt, type TextPost } from "@/lib/textPost";
+import type { Quest } from "@/types/quest";
+
+function photoPostToQuest(post: TextPost & { photoUrl: string }): Quest {
+  const createdAt = post.createdAt?.getTime() ?? 0;
+  return {
+    id: post.id,
+    questName: post.text,
+    status: "completed",
+    startPhoto: {
+      id: post.id,
+      kind: "start",
+      uri: post.photoUrl,
+      width: 0,
+      height: 0,
+      createdAt,
+    },
+    endPhoto: null,
+    startTimestamp: createdAt,
+    endTimestamp: null,
+    durationMs: null,
+  };
+}
 
 /**
  * 自分のプロフィール画面。
- * 投稿グリッドのデータ元は既存のローカル投稿(useQuestContextのquests、読み取りのみ)。
- * 録画/投稿/シェア/カメラ処理には一切触れない。
+ * 共有写真は Firestore の photoUrl を既存の投稿グリッドで表示する。
+ * Private Archive は端末内のまま。
  */
 export function ProfileScreen() {
   const { profile, hydrated } = useUserProfile();
@@ -33,6 +55,13 @@ export function ProfileScreen() {
     () => quests.filter((quest) => quest.startPhoto !== null),
     [quests],
   );
+  const gridQuests = useMemo<Quest[]>(() => {
+    const sharedPhotos = myTextPosts.flatMap((post) => {
+      if (!post.photoUrl) return [];
+      return [photoPostToQuest({ ...post, photoUrl: post.photoUrl })];
+    });
+    return [...sharedPhotos, ...myPosts];
+  }, [myTextPosts, myPosts]);
 
   return (
     <div className="page-shell">
@@ -61,7 +90,7 @@ export function ProfileScreen() {
             </div>
           ) : null}
           {hydrated ? (
-            <ProfilePostGrid quests={myPosts} onSelect={() => router.push("/")} />
+            <ProfilePostGrid quests={gridQuests} onSelect={() => router.push("/")} />
           ) : null}
         </div>
 

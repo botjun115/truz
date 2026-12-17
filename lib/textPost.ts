@@ -1,6 +1,8 @@
 import {
   Timestamp,
+  addDoc,
   collection,
+  serverTimestamp,
   type Firestore,
 } from "firebase/firestore";
 import { COLLECTIONS } from "@/lib/firebase/collections";
@@ -13,7 +15,15 @@ export interface TextPost {
   authorId: string;
   authorName: string;
   text: string;
+  photoUrl: string | null;
   createdAt: Date | null;
+}
+
+function readPhotoUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const photoUrl = value.trim();
+  if (!photoUrl.startsWith("https://") || photoUrl.length > 2048) return null;
+  return photoUrl;
 }
 
 export function textPostsCollection(db: Firestore) {
@@ -36,8 +46,27 @@ export function readTextPost(id: string, data: Record<string, unknown>): TextPos
     authorId: data.authorId,
     authorName,
     text: data.text,
+    photoUrl: readPhotoUrl(data.photoUrl),
     createdAt,
   };
+}
+
+export async function savePhotoFeedPost(
+  db: Firestore,
+  input: {
+    authorId: string;
+    authorName: string;
+    text: string;
+    photoUrl: string;
+  },
+): Promise<void> {
+  await addDoc(textPostsCollection(db), {
+    authorId: input.authorId,
+    authorName: input.authorName,
+    text: input.text,
+    photoUrl: input.photoUrl,
+    createdAt: serverTimestamp(),
+  });
 }
 
 export function formatPostedAt(value: Date | null): string {
