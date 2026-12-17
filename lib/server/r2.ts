@@ -87,7 +87,6 @@ export async function createPresignedUpload(input: {
     Bucket: config.bucketName,
     Key: input.key,
     ContentType: input.contentType,
-    ContentLength: input.size,
   });
 
   return getSignedUrl(getR2Client(config), command, {
