@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { FeedCard } from "@/components/Cards/FeedCard";
 import { FeedList } from "@/components/Feed/FeedList";
@@ -10,8 +10,11 @@ import { EASE } from "@/constants/animation";
 import { useAuth } from "@/context/AuthContext";
 import { useCreateQuest } from "@/context/CreateQuestContext";
 import { useQuestContext } from "@/context/QuestContext";
+import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
 import { useUserProfile } from "@/hooks/useUserProfile";
+import { auth, db } from "@/lib/firebase/firebase";
+import { publishProfileAvatar, saveUserAvatar } from "@/lib/publicAvatar";
 import { MOCK_FEED_FOLLOWING, MOCK_FEED_FOR_YOU } from "@/lib/mockFeed";
 import { questToFeedItem } from "@/lib/questToFeedItem";
 import { isQuestFeedPost, type TextPost } from "@/lib/textPost";
@@ -56,11 +59,14 @@ function questFeedItem(post: TextPost, avatarUrl: string | null): FeedItem | nul
 function sharedRows(
   posts: TextPost[],
   currentUserId: string | null,
-  avatarUrl: string | null,
+  ownAvatarUrl: string | null,
+  publicAvatars: Record<string, string>,
 ): Array<{ key: string; item: FeedItem } | { key: string; post: TextPost }> {
   return posts.map((post) => {
-    const ownAvatar = currentUserId !== null && post.authorId === currentUserId ? avatarUrl : null;
-    const item = questFeedItem(post, ownAvatar);
+    const avatarUrl =
+      publicAvatars[post.authorId] ??
+      (currentUserId !== null && post.authorId === currentUserId ? ownAvatarUrl : null);
+    const item = questFeedItem(post, avatarUrl);
     return item ? { key: post.id, item } : { key: post.id, post };
   });
 }
@@ -70,14 +76,44 @@ export function HomeFeed() {
   const [tab, setTab] = useState<FeedTab>("following");
   const { quests } = useQuestContext();
   const { user } = useAuth();
-  const { profile } = useUserProfile();
+  const { profile, hydrated, update } = useUserProfile();
   const { startEndFlow } = useCreateQuest();
   const sharedPosts = useFeedPosts();
 
-  const sharedCards = useMemo(
-    () => sharedRows(sharedPosts.posts, user?.id ?? null, profile.avatarDataUrl),
-    [sharedPosts.posts, user?.id, profile.avatarDataUrl],
+  const authorIds = useMemo(
+    () => sharedPosts.posts.map((post) => post.authorId),
+    [sharedPosts.posts],
   );
+  const publicAvatars = useAuthorAvatars(authorIds);
+  const sharedCards = useMemo(
+    () =>
+      sharedRows(
+        sharedPosts.posts,
+        user?.id ?? null,
+        profile.avatarPublicUrl ?? profile.avatarDataUrl,
+        publicAvatars,
+      ),
+    [sharedPosts.posts, user?.id, profile.avatarPublicUrl, profile.avatarDataUrl, publicAvatars],
+  );
+
+  useEffect(() => {
+    if (!hydrated || !user || !profile.avatarDataUrl?.startsWith("data:")) return;
+    if (profile.avatarPublicUrl) return;
+    const currentUser = auth.currentUser;
+    if (!currentUser) return;
+    let cancelled = false;
+    void currentUser
+      .getIdToken()
+      .then((idToken) => publishProfileAvatar(profile.avatarDataUrl ?? "", idToken))
+      .then((avatarUrl) => saveUserAvatar(db, user.id, avatarUrl).then(() => avatarUrl))
+      .then((avatarUrl) => {
+        if (!cancelled) update({ avatarPublicUrl: avatarUrl });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, user, profile.avatarDataUrl, profile.avatarPublicUrl, update]);
   const activeItems = useMemo(
     () => quests.filter((quest) => quest.status === "active").map(questToFeedItem),
     [quests],
@@ -110,7 +146,10 @@ export function HomeFeed() {
                 key={row.key}
                 post={row.post}
                 avatarUrl={
-                  user?.id && row.post.authorId === user.id ? profile.avatarDataUrl : null
+                  publicAvatars[row.post.authorId] ??
+                  (user?.id && row.post.authorId === user.id
+                    ? profile.avatarPublicUrl ?? profile.avatarDataUrl
+                    : null)
                 }
               />
             ),

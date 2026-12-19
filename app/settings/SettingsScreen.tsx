@@ -4,8 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Upload } from "lucide-react";
 import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
+import { useAuth } from "@/context/AuthContext";
 import { applyTheme, useUserProfile } from "@/hooks/useUserProfile";
+import { auth, db } from "@/lib/firebase/firebase";
 import { imageFileToResizedDataUrl } from "@/lib/imageFile";
+import { publishProfileAvatar, saveUserAvatar } from "@/lib/publicAvatar";
 import type { ProfileThemePreference } from "@/types/profile";
 
 const NAME_MAX = 30;
@@ -21,6 +24,7 @@ const THEMES: readonly ProfileThemePreference[] = ["dark", "light", "system"];
  */
 export function SettingsScreen() {
   const { profile, hydrated, update } = useUserProfile();
+  const { user } = useAuth();
   const router = useRouter();
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
@@ -74,16 +78,18 @@ export function SettingsScreen() {
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const trimmedName = name.trim();
     if (trimmedName.length === 0) {
       setError("名前を入力してください。");
       return;
     }
+    const avatarChanged = avatarDataUrl !== profile.avatarDataUrl;
     const ok = update({
       name: trimmedName.slice(0, NAME_MAX),
       bio: bio.slice(0, BIO_MAX),
       avatarDataUrl,
+      avatarPublicUrl: avatarChanged ? null : (profile.avatarPublicUrl ?? null),
       coverDataUrl,
       isPrivate,
       theme,
@@ -91,6 +97,27 @@ export function SettingsScreen() {
     if (!ok) {
       setError("保存容量が上限を超えました。画像を小さいものに変えてお試しください。");
       return;
+    }
+    const needsPublish =
+      Boolean(avatarDataUrl?.startsWith("data:")) &&
+      (avatarChanged || !profile.avatarPublicUrl);
+    if (needsPublish && avatarDataUrl) {
+      try {
+        const currentUser = auth.currentUser;
+        if (!currentUser || !user) {
+          throw new Error("ログインしていないため、プロフィール画像を公開できません。");
+        }
+        const avatarUrl = await publishProfileAvatar(avatarDataUrl, await currentUser.getIdToken());
+        await saveUserAvatar(db, user.id, avatarUrl);
+        update({ avatarPublicUrl: avatarUrl });
+      } catch (saveError) {
+        setError(
+          saveError instanceof Error
+            ? saveError.message
+            : "プロフィール画像を公開できませんでした。",
+        );
+        return;
+      }
     }
     setError(null);
     router.push("/profile");
@@ -225,7 +252,7 @@ export function SettingsScreen() {
 
         <button
           type="button"
-          onClick={handleSave}
+          onClick={() => void handleSave()}
           className="flex h-12 w-full items-center justify-center rounded-control bg-ink text-sm font-semibold text-bg"
         >
           Save Changes

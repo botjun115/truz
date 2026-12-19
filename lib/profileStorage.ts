@@ -21,6 +21,9 @@ function isUserProfile(value: unknown): value is UserProfile {
     typeof p.name === "string" &&
     typeof p.bio === "string" &&
     (p.avatarDataUrl === null || typeof p.avatarDataUrl === "string") &&
+    (p.avatarPublicUrl === undefined ||
+      p.avatarPublicUrl === null ||
+      typeof p.avatarPublicUrl === "string") &&
     (p.coverDataUrl === null || typeof p.coverDataUrl === "string") &&
     typeof p.isPrivate === "boolean" &&
     (p.theme === "dark" || p.theme === "light" || p.theme === "system") 

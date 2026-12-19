@@ -10,6 +10,7 @@ import { SponsoredSlot } from "@/components/Profile/SponsoredSlot";
 import { NavigationBar } from "@/components/Navigation/NavigationBar";
 import { useAuth } from "@/context/AuthContext";
 import { useQuestContext } from "@/context/QuestContext";
+import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { formatPostedAt, isQuestFeedPost, type TextPost } from "@/lib/textPost";
@@ -85,6 +86,12 @@ export function ProfileScreen() {
     () => myPostsFromFeed.filter((post) => !isQuestFeedPost(post)),
     [myPostsFromFeed],
   );
+  const ownAvatarIds = useMemo(() => (user ? [user.id] : []), [user]);
+  const publicAvatars = useAuthorAvatars(ownAvatarIds);
+  const ownAvatarUrl =
+    (user ? publicAvatars[user.id] : undefined) ??
+    profile.avatarPublicUrl ??
+    profile.avatarDataUrl;
 
   const myPosts = useMemo(
     () => quests.filter((quest) => quest.startPhoto !== null),
@@ -126,7 +133,7 @@ export function ProfileScreen() {
               {myTextPosts.map((post) => (
                 <article key={post.id} className="rounded-media bg-surface-2 px-4 py-3">
                   <div className="flex items-center gap-3">
-                    <ProfileAvatar name={post.authorName} avatarDataUrl={profile.avatarDataUrl} size={36} />
+                    <ProfileAvatar name={post.authorName} avatarDataUrl={ownAvatarUrl} size={36} />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-ink">{post.authorName}</p>
                       <p className="text-xs text-faint">{formatPostedAt(post.createdAt)}</p>

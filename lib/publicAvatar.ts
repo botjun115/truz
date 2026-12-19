@@ -1,0 +1,55 @@
+import {
+  collection,
+  doc,
+  documentId,
+  getDocs,
+  query,
+  setDoc,
+  where,
+  type Firestore,
+} from "firebase/firestore";
+import { COLLECTIONS } from "@/lib/firebase/collections";
+import { uploadQuestPhoto } from "@/lib/media/uploadQuestPhoto";
+
+const R2_PUBLIC_PREFIX = "https://pub-fe540460f66949e39ed706f73b6a2af5.r2.dev/";
+
+export function readPublicAvatarUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const url = value.trim();
+  if (!url.startsWith(R2_PUBLIC_PREFIX) || url.length > 2048) return null;
+  return url;
+}
+
+export async function publishProfileAvatar(dataUrl: string, idToken: string): Promise<string> {
+  const response = await fetch(dataUrl);
+  const blob = await response.blob();
+  const uploaded = await uploadQuestPhoto({
+    file: blob,
+    contentType: blob.type || "image/jpeg",
+    idToken,
+  });
+  return uploaded.publicUrl;
+}
+
+export async function saveUserAvatar(db: Firestore, uid: string, avatarUrl: string): Promise<void> {
+  await setDoc(doc(db, COLLECTIONS.users, uid), { avatarUrl });
+}
+
+export async function loadAuthorAvatars(
+  db: Firestore,
+  authorIds: string[],
+): Promise<Record<string, string>> {
+  const ids = [...new Set(authorIds.filter((id) => id.length > 0))];
+  const avatars: Record<string, string> = {};
+  for (let index = 0; index < ids.length; index += 10) {
+    const chunk = ids.slice(index, index + 10);
+    const snapshot = await getDocs(
+      query(collection(db, COLLECTIONS.users), where(documentId(), "in", chunk)),
+    );
+    snapshot.forEach((userDoc) => {
+      const url = readPublicAvatarUrl(userDoc.data().avatarUrl);
+      if (url) avatars[userDoc.id] = url;
+    });
+  }
+  return avatars;
+}

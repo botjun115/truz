@@ -5,6 +5,7 @@ export interface UserProfile {
   name: string;
   bio: string;
   avatarDataUrl: string | null;
+  avatarPublicUrl?: string | null;
   coverDataUrl: string | null;
   isPrivate: boolean;
   theme: ProfileThemePreference;
