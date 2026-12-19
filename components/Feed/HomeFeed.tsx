@@ -68,13 +68,11 @@ export function HomeFeed() {
   const sharedPosts = useFeedPosts();
 
   const sharedCards = useMemo(() => sharedRows(sharedPosts.posts), [sharedPosts.posts]);
-  const followingItems = useMemo(
-    () => [
-      ...quests.filter((quest) => quest.status === "active").map(questToFeedItem),
-      ...MOCK_FEED_FOLLOWING,
-    ],
+  const activeItems = useMemo(
+    () => quests.filter((quest) => quest.status === "active").map(questToFeedItem),
     [quests],
   );
+  const followingItems = MOCK_FEED_FOLLOWING;
   const items = tab === "following" ? followingItems : MOCK_FEED_FOR_YOU;
 
   return (
@@ -93,6 +91,7 @@ export function HomeFeed() {
           {sharedPosts.loading ? (
             <p className="px-5 py-4 text-sm text-white/55">投稿を読み込み中…</p>
           ) : null}
+          <FeedList items={activeItems} onEndQuest={startEndFlow} />
           {sharedCards.map((row) =>
             "item" in row ? (
               <FeedCard key={row.key} item={row.item} />
@@ -100,7 +99,7 @@ export function HomeFeed() {
               <TextPostCard key={row.key} post={row.post} />
             ),
           )}
-          <FeedList items={items} onEndQuest={startEndFlow} />
+          <FeedList items={items} />
         </motion.div>
       </main>
     </>

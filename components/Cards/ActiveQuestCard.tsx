@@ -48,10 +48,11 @@ export function ActiveQuestCard({ quest, onEnd }: ActiveQuestCardProps) {
         type="button"
         onClick={onEnd}
         whileTap={{ scale: 0.9 }}
-        aria-label="End quest"
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink text-bg"
+        aria-label="STOP"
+        className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-ink px-4 text-bg"
       >
-        <Square size={16} fill="currentColor" strokeWidth={0} />
+        <Square size={14} fill="currentColor" strokeWidth={0} />
+        <span className="font-mono text-[12px] font-bold tracking-wider">STOP</span>
       </motion.button>
     </motion.article>
   );
