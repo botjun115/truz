@@ -106,7 +106,13 @@ export function HomeFeed() {
             "item" in row ? (
               <FeedCard key={row.key} item={row.item} />
             ) : (
-              <TextPostCard key={row.key} post={row.post} />
+              <TextPostCard
+                key={row.key}
+                post={row.post}
+                avatarUrl={
+                  user?.id && row.post.authorId === user.id ? profile.avatarDataUrl : null
+                }
+              />
             ),
           )}
           <FeedList items={items} />

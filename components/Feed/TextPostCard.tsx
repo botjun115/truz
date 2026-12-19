@@ -2,10 +2,17 @@
 
 import { useState } from "react";
 import { MessageCircle } from "lucide-react";
+import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
 import { usePostComments } from "@/hooks/usePostComments";
 import { formatPostedAt, type TextPost } from "@/lib/textPost";
 
-export function TextPostCard({ post }: { post: TextPost }) {
+export function TextPostCard({
+  post,
+  avatarUrl = null,
+}: {
+  post: TextPost;
+  avatarUrl?: string | null;
+}) {
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentText, setCommentText] = useState("");
   const comments = usePostComments(post.id);
@@ -24,8 +31,9 @@ export function TextPostCard({ post }: { post: TextPost }) {
 
   return (
     <article className="border-b border-white/10 px-5 py-5">
-      <header className="mb-3 flex items-baseline justify-between gap-3">
-        <p className="truncate text-[17px] font-bold text-white">{post.authorName}</p>
+      <header className="mb-3 flex items-center gap-3">
+        <ProfileAvatar name={post.authorName} avatarDataUrl={avatarUrl} size={48} />
+        <p className="min-w-0 flex-1 truncate text-[17px] font-bold text-white">{post.authorName}</p>
         <time className="shrink-0 text-[13px] text-white/55" dateTime={post.createdAt?.toISOString()}>
           {formatPostedAt(post.createdAt)}
         </time>

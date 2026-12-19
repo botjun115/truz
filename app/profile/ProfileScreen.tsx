@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
 import { PrivateArchive } from "@/components/Profile/PrivateArchive";
 import { ProfileHeader } from "@/components/Profile/ProfileHeader";
 import { ProfilePostGrid } from "@/components/Profile/ProfilePostGrid";
@@ -124,9 +125,14 @@ export function ProfileScreen() {
             <div className="mb-4 flex flex-col gap-3">
               {myTextPosts.map((post) => (
                 <article key={post.id} className="rounded-media bg-surface-2 px-4 py-3">
-                  <p className="text-xs text-faint">{formatPostedAt(post.createdAt)}</p>
-                  <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-ink">{post.text}</p>
-                  <p className="mt-2 text-xs font-semibold text-soft">{post.authorName}</p>
+                  <div className="flex items-center gap-3">
+                    <ProfileAvatar name={post.authorName} avatarDataUrl={profile.avatarDataUrl} size={36} />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-ink">{post.authorName}</p>
+                      <p className="text-xs text-faint">{formatPostedAt(post.createdAt)}</p>
+                    </div>
+                  </div>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-5 text-ink">{post.text}</p>
                 </article>
               ))}
             </div>
