@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DEFAULT_PROFILE, loadProfile, saveProfile } from "@/lib/profileStorage";
+import { DEFAULT_PROFILE, hasStoredProfile, loadProfile, saveProfile } from "@/lib/profileStorage";
 import type { ProfileThemePreference, UserProfile } from "@/types/profile";
 
 export interface UseUserProfileResult {
   profile: UserProfile;
   hydrated: boolean;
+  needsSetup: boolean;
   update: (patch: Partial<UserProfile>) => boolean;
 }
 
@@ -33,6 +34,7 @@ export function applyTheme(theme: ProfileThemePreference): void {
 export function useUserProfile(): UseUserProfileResult {
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_PROFILE);
   const [hydrated, setHydrated] = useState(false);
+  const [needsSetup, setNeedsSetup] = useState(false);
   const profileRef = useRef<UserProfile>(DEFAULT_PROFILE);
 
   // 1. 初回マウントで1回だけ復元
@@ -40,6 +42,7 @@ export function useUserProfile(): UseUserProfileResult {
     const loaded = loadProfile();
     profileRef.current = loaded;
     setProfile(loaded);
+    setNeedsSetup(!hasStoredProfile());
     setHydrated(true);
   }, []);
 
@@ -62,8 +65,10 @@ export function useUserProfile(): UseUserProfileResult {
     const next: UserProfile = { ...profileRef.current, ...patch };
     profileRef.current = next;
     setProfile(next);
-    return saveProfile(next);
+    const saved = saveProfile(next);
+    if (saved) setNeedsSetup(false);
+    return saved;
   }, []);
 
-  return { profile, hydrated, update };
+  return { profile, hydrated, needsSetup, update };
 }

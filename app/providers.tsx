@@ -1,6 +1,7 @@
 "use client";
 
 import { CreateFlow } from "@/components/Create/CreateFlow";
+import { OnboardingGate } from "@/components/Onboarding/OnboardingGate";
 import { AuthProvider } from "@/context/AuthContext";
 import { CreateQuestProvider } from "@/context/CreateQuestContext";
 import { FeedProvider } from "@/context/FeedContext";
@@ -16,8 +17,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
           <QuestProvider>
             <FeedProvider>
               <CreateQuestProvider>
-                {children}
-                <CreateFlow />
+                <OnboardingGate>
+                  {children}
+                  <CreateFlow />
+                </OnboardingGate>
               </CreateQuestProvider>
             </FeedProvider>
           </QuestProvider>

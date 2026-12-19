@@ -31,6 +31,15 @@ function isUserProfile(value: unknown): value is UserProfile {
   );
 }
 
+export function hasStoredProfile(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function loadProfile(): UserProfile {
   if (typeof window === "undefined") return DEFAULT_PROFILE;
   try {
