@@ -7,16 +7,18 @@ import { FeedList } from "@/components/Feed/FeedList";
 import { TextPostCard } from "@/components/Feed/TextPostCard";
 import { HomeHeader } from "@/components/Header/HomeHeader";
 import { EASE } from "@/constants/animation";
+import { useAuth } from "@/context/AuthContext";
 import { useCreateQuest } from "@/context/CreateQuestContext";
 import { useQuestContext } from "@/context/QuestContext";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
+import { useUserProfile } from "@/hooks/useUserProfile";
 import { MOCK_FEED_FOLLOWING, MOCK_FEED_FOR_YOU } from "@/lib/mockFeed";
 import { questToFeedItem } from "@/lib/questToFeedItem";
 import { isQuestFeedPost, type TextPost } from "@/lib/textPost";
 import type { FeedItem, FeedTab } from "@/types/feed";
 import type { PhotoAsset } from "@/types/photo";
 
-function questFeedItem(post: TextPost): FeedItem | null {
+function questFeedItem(post: TextPost, avatarUrl: string | null): FeedItem | null {
   if (!isQuestFeedPost(post)) return null;
   const createdAt = post.createdAt?.getTime() ?? Date.now();
   const startTimestamp = createdAt - post.durationMs;
@@ -33,7 +35,7 @@ function questFeedItem(post: TextPost): FeedItem | null {
     author: {
       id: post.authorId,
       displayName: post.authorName,
-      avatarUrl: null,
+      avatarUrl,
       createdAt,
     },
     quest: {
@@ -53,9 +55,12 @@ function questFeedItem(post: TextPost): FeedItem | null {
 
 function sharedRows(
   posts: TextPost[],
+  currentUserId: string | null,
+  avatarUrl: string | null,
 ): Array<{ key: string; item: FeedItem } | { key: string; post: TextPost }> {
   return posts.map((post) => {
-    const item = questFeedItem(post);
+    const ownAvatar = currentUserId !== null && post.authorId === currentUserId ? avatarUrl : null;
+    const item = questFeedItem(post, ownAvatar);
     return item ? { key: post.id, item } : { key: post.id, post };
   });
 }
@@ -64,10 +69,15 @@ function sharedRows(
 export function HomeFeed() {
   const [tab, setTab] = useState<FeedTab>("following");
   const { quests } = useQuestContext();
+  const { user } = useAuth();
+  const { profile } = useUserProfile();
   const { startEndFlow } = useCreateQuest();
   const sharedPosts = useFeedPosts();
 
-  const sharedCards = useMemo(() => sharedRows(sharedPosts.posts), [sharedPosts.posts]);
+  const sharedCards = useMemo(
+    () => sharedRows(sharedPosts.posts, user?.id ?? null, profile.avatarDataUrl),
+    [sharedPosts.posts, user?.id, profile.avatarDataUrl],
+  );
   const activeItems = useMemo(
     () => quests.filter((quest) => quest.status === "active").map(questToFeedItem),
     [quests],
