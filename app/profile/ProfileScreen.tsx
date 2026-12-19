@@ -9,9 +9,11 @@ import { SponsoredSlot } from "@/components/Profile/SponsoredSlot";
 import { NavigationBar } from "@/components/Navigation/NavigationBar";
 import { useAuth } from "@/context/AuthContext";
 import { useQuestContext } from "@/context/QuestContext";
+import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { isQuestFeedPost, type TextPost } from "@/lib/textPost";
+import type { UserProfile } from "@/types/profile";
 import type { Quest } from "@/types/quest";
 
 function questPostToQuest(post: TextPost): Quest | null {
@@ -70,16 +72,37 @@ function photoPostToQuest(post: TextPost & { photoUrl: string }): Quest {
  * 共有写真は Firestore の photoUrl を既存の投稿グリッドで表示する。
  * Private Archive は端末内のまま。
  */
-export function ProfileScreen() {
+export function ProfileScreen({ userId }: { userId?: string }) {
   const { profile, hydrated } = useUserProfile();
   const { user } = useAuth();
   const { posts } = useFeedPosts();
   const { quests } = useQuestContext();
   const router = useRouter();
-  const myPostsFromFeed = useMemo(
-    () => posts.filter((post) => user !== null && post.authorId === user.id),
-    [posts, user],
+  const viewedUserId = userId ?? user?.id ?? null;
+  const isOwnProfile = viewedUserId !== null && user !== null && viewedUserId === user.id;
+  const viewedAvatarIds = useMemo(
+    () => (viewedUserId ? [viewedUserId] : []),
+    [viewedUserId],
   );
+  const publicAvatars = useAuthorAvatars(viewedAvatarIds);
+  const myPostsFromFeed = useMemo(
+    () => posts.filter((post) => viewedUserId !== null && post.authorId === viewedUserId),
+    [posts, viewedUserId],
+  );
+  const viewedProfile = useMemo<UserProfile>(() => {
+    if (isOwnProfile || !userId) return profile;
+    const namedPost = myPostsFromFeed.find((post) => post.authorName.trim().length > 0);
+    return {
+      ...profile,
+      id: userId,
+      name: namedPost?.authorName ?? "User",
+      bio: "",
+      avatarDataUrl:
+        publicAvatars[userId] ??
+        (user?.id === userId ? profile.avatarPublicUrl ?? profile.avatarDataUrl : null),
+      coverDataUrl: null,
+    };
+  }, [isOwnProfile, userId, profile, myPostsFromFeed, publicAvatars, user?.id]);
   const myPosts = useMemo(
     () => quests.filter((quest) => quest.startPhoto !== null),
     [quests],
@@ -94,16 +117,18 @@ export function ProfileScreen() {
     const sharedStartUrls = new Set(
       sharedQuests.flatMap((quest) => (quest.startPhoto ? [quest.startPhoto.uri] : [])),
     );
-    const localOnly = myPosts.filter(
-      (quest) => !quest.startPhoto || !sharedStartUrls.has(quest.startPhoto.uri),
-    );
+    const localOnly = isOwnProfile
+      ? myPosts.filter(
+          (quest) => !quest.startPhoto || !sharedStartUrls.has(quest.startPhoto.uri),
+        )
+      : [];
     return [...sharedQuests, ...localOnly];
-  }, [myPostsFromFeed, myPosts]);
+  }, [myPostsFromFeed, myPosts, isOwnProfile]);
 
   return (
     <div className="page-shell">
       <main className="flex-1 pb-24">
-        <ProfileHeader profile={profile} isOwnProfile />
+        <ProfileHeader profile={viewedProfile} isOwnProfile={isOwnProfile || !userId} />
 
      
 
@@ -120,9 +145,11 @@ export function ProfileScreen() {
           ) : null}
         </div>
 
-        <div className="mt-6 px-5">
-          <PrivateArchive />
-        </div>
+        {isOwnProfile || !userId ? (
+          <div className="mt-6 px-5">
+            <PrivateArchive />
+          </div>
+        ) : null}
       </main>
       <NavigationBar />
     </div>

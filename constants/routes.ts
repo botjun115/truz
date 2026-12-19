@@ -1,6 +1,7 @@
 export const ROUTES = {
   home: "/",
   profile: "/profile",
+  userProfile: (userId: string) => `/profile/${encodeURIComponent(userId)}`,
   camera: "/camera",
   quest: "/quest",
   share: "/share",

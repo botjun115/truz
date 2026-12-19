@@ -36,14 +36,16 @@ export function ProfileHeader({
       >
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20" />
 
-        <button
-          type="button"
-          onClick={() => router.push(ROUTES.settings)}
-          aria-label="Settings"
-          className="absolute right-4 top-[calc(env(safe-area-inset-top)+12px)] z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm"
-        >
-          <Settings size={20} />
-        </button>
+        {isOwnProfile ? (
+          <button
+            type="button"
+            onClick={() => router.push(ROUTES.settings)}
+            aria-label="Settings"
+            className="absolute right-4 top-[calc(env(safe-area-inset-top)+12px)] z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm"
+          >
+            <Settings size={20} />
+          </button>
+        ) : null}
       </div>
 
       <div className="px-7">
@@ -61,14 +63,6 @@ export function ProfileHeader({
             </h1>
           </div>
 
-          {!isOwnProfile ? (
-            <button
-              type="button"
-              className="rounded-control border border-accent px-5 py-2 text-sm font-semibold text-accent"
-            >
-              Follow
-            </button>
-          ) : null}
         </div>
       </div>
     </div>

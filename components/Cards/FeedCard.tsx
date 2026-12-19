@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Heart, MessageCircle } from "lucide-react";
+import { ROUTES } from "@/constants/routes";
+import { useAuth } from "@/context/AuthContext";
 import { usePostComments } from "@/hooks/usePostComments";
 import type { FeedItem } from "@/types/feed";
 import { formatDuration, formatTime, formatTimeAgo } from "@/utils/time";
@@ -272,6 +275,8 @@ export function FeedCard({
     0,
   );
 
+  const router = useRouter();
+  const { user: currentUser } = useAuth();
   const [liked, setLiked] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentText, setCommentText] = useState("");
@@ -327,7 +332,18 @@ const toggleLike = () => {
   return (
     <article className="border-b border-line px-5 pb-7 pt-6 dark:border-white/10">
       <header className="mb-5 flex items-center gap-3">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2 text-lg font-bold text-ink dark:bg-[#202020] dark:text-white">
+        <button
+          type="button"
+          aria-label={`${userName} profile`}
+          onClick={() => {
+            const authorId = item.author?.id;
+            if (!authorId) return;
+            router.push(
+              currentUser?.id === authorId ? ROUTES.profile : ROUTES.userProfile(authorId),
+            );
+          }}
+          className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2 text-lg font-bold text-ink dark:bg-[#202020] dark:text-white"
+        >
           {avatarUri ? (
             <img
               src={avatarUri}
@@ -337,7 +353,7 @@ const toggleLike = () => {
           ) : (
             getInitial(userName)
           )}
-        </div>
+        </button>
 
         <div className="min-w-0 flex-1">
           <p className="truncate text-[17px] font-bold text-ink dark:text-white">

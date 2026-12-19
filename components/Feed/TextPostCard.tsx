@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
+import { ROUTES } from "@/constants/routes";
+import { useAuth } from "@/context/AuthContext";
 import { usePostComments } from "@/hooks/usePostComments";
 import { formatPostedAt, type TextPost } from "@/lib/textPost";
 
@@ -13,6 +16,8 @@ export function TextPostCard({
   post: TextPost;
   avatarUrl?: string | null;
 }) {
+  const router = useRouter();
+  const { user } = useAuth();
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentText, setCommentText] = useState("");
   const comments = usePostComments(post.id);
@@ -32,7 +37,17 @@ export function TextPostCard({
   return (
     <article className="border-b border-line px-5 py-5 dark:border-white/10">
       <header className="mb-3 flex items-center gap-3">
-        <ProfileAvatar name={post.authorName} avatarDataUrl={avatarUrl} size={48} />
+        <button
+          type="button"
+          aria-label={`${post.authorName} profile`}
+          onClick={() =>
+            router.push(
+              user?.id === post.authorId ? ROUTES.profile : ROUTES.userProfile(post.authorId),
+            )
+          }
+        >
+          <ProfileAvatar name={post.authorName} avatarDataUrl={avatarUrl} size={48} />
+        </button>
         <p className="min-w-0 flex-1 truncate text-[17px] font-bold text-ink dark:text-white">{post.authorName}</p>
         <time className="shrink-0 text-[13px] text-soft dark:text-white/55" dateTime={post.createdAt?.toISOString()}>
           {formatPostedAt(post.createdAt)}
