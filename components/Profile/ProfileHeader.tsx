@@ -56,7 +56,7 @@ export function ProfileHeader({
               className="border-4 border-bg"
             />
 
-            <h1 className="text-2xl font-bold text-white">
+            <h1 className="text-2xl font-bold text-ink dark:text-white">
               {profile.name}
             </h1>
           </div>

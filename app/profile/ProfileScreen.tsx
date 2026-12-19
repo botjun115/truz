@@ -2,7 +2,6 @@
 
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
 import { PrivateArchive } from "@/components/Profile/PrivateArchive";
 import { ProfileHeader } from "@/components/Profile/ProfileHeader";
 import { ProfilePostGrid } from "@/components/Profile/ProfilePostGrid";
@@ -10,10 +9,9 @@ import { SponsoredSlot } from "@/components/Profile/SponsoredSlot";
 import { NavigationBar } from "@/components/Navigation/NavigationBar";
 import { useAuth } from "@/context/AuthContext";
 import { useQuestContext } from "@/context/QuestContext";
-import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
 import { useUserProfile } from "@/hooks/useUserProfile";
-import { formatPostedAt, isQuestFeedPost, type TextPost } from "@/lib/textPost";
+import { isQuestFeedPost, type TextPost } from "@/lib/textPost";
 import type { Quest } from "@/types/quest";
 
 function questPostToQuest(post: TextPost): Quest | null {
@@ -82,17 +80,6 @@ export function ProfileScreen() {
     () => posts.filter((post) => user !== null && post.authorId === user.id),
     [posts, user],
   );
-  const myTextPosts = useMemo(
-    () => myPostsFromFeed.filter((post) => !isQuestFeedPost(post)),
-    [myPostsFromFeed],
-  );
-  const ownAvatarIds = useMemo(() => (user ? [user.id] : []), [user]);
-  const publicAvatars = useAuthorAvatars(ownAvatarIds);
-  const ownAvatarUrl =
-    (user ? publicAvatars[user.id] : undefined) ??
-    profile.avatarPublicUrl ??
-    profile.avatarDataUrl;
-
   const myPosts = useMemo(
     () => quests.filter((quest) => quest.startPhoto !== null),
     [quests],
@@ -128,22 +115,6 @@ export function ProfileScreen() {
           <h2 className="mb-3 font-mono text-xs font-semibold uppercase tracking-widest text-soft">
             Posts
           </h2>
-          {myTextPosts.length > 0 ? (
-            <div className="mb-4 flex flex-col gap-3">
-              {myTextPosts.map((post) => (
-                <article key={post.id} className="rounded-media bg-surface-2 px-4 py-3">
-                  <div className="flex items-center gap-3">
-                    <ProfileAvatar name={post.authorName} avatarDataUrl={ownAvatarUrl} size={36} />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-ink">{post.authorName}</p>
-                      <p className="text-xs text-faint">{formatPostedAt(post.createdAt)}</p>
-                    </div>
-                  </div>
-                  <p className="mt-2 whitespace-pre-wrap text-sm leading-5 text-ink">{post.text}</p>
-                </article>
-              ))}
-            </div>
-          ) : null}
           {hydrated ? (
             <ProfilePostGrid quests={gridQuests} onSelect={() => router.push("/")} />
           ) : null}

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Upload } from "lucide-react";
+import { NavigationBar } from "@/components/Navigation/NavigationBar";
 import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
 import { useAuth } from "@/context/AuthContext";
 import { applyTheme, useUserProfile } from "@/hooks/useUserProfile";
@@ -258,6 +259,7 @@ export function SettingsScreen() {
           Save Changes
         </button>
       </main>
+      <NavigationBar />
     </div>
   );
 }

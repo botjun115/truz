@@ -81,7 +81,7 @@ export function ReviewScreen({
               <PhotoFrame photo={photo} label="START" elapsed="00:00" />
               <PhotoFrame photo={endPhoto} label="END" elapsed={formatTime(elapsedMs)} />
             </div>
-            <p className="font-mono text-[14px] font-semibold text-white/60">
+            <p className="font-mono text-[14px] font-semibold text-soft dark:text-white/60">
               {formatDuration(elapsedMs)}
             </p>
           </>

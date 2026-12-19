@@ -1,5 +1,6 @@
 "use client";
 
+import { CreateFlow } from "@/components/Create/CreateFlow";
 import { AuthProvider } from "@/context/AuthContext";
 import { CreateQuestProvider } from "@/context/CreateQuestContext";
 import { FeedProvider } from "@/context/FeedContext";
@@ -14,7 +15,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <ProfileProvider>
           <QuestProvider>
             <FeedProvider>
-              <CreateQuestProvider>{children}</CreateQuestProvider>
+              <CreateQuestProvider>
+                {children}
+                <CreateFlow />
+              </CreateQuestProvider>
             </FeedProvider>
           </QuestProvider>
         </ProfileProvider>

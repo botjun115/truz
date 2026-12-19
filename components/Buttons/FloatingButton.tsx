@@ -18,7 +18,7 @@ interface FloatingButtonAction extends FloatingButtonBase {
 export type FloatingButtonProps = FloatingButtonLink | FloatingButtonAction;
 
 const CLASS =
-  "flex h-14 w-14 items-center justify-center rounded-full bg-white text-black shadow-[0_12px_32px_rgba(0,0,0,0.45)] ring-1 ring-white/10";
+  "flex h-14 w-14 items-center justify-center rounded-full bg-ink text-bg shadow-[0_12px_32px_rgba(0,0,0,0.18)] ring-1 ring-line dark:bg-white dark:text-black dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] dark:ring-white/10";
 
 /** 中央のフローティングアクションボタン(白地に黒の+)。href/onClickどちらでも使える */
 export function FloatingButton(props: FloatingButtonProps) {

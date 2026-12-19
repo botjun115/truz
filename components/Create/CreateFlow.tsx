@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { FirebaseError } from "firebase/app";
 import { QuestBottomSheet } from "@/components/Create/QuestBottomSheet";
 import { CameraLauncher } from "@/components/Create/CameraLauncher";
@@ -22,6 +23,7 @@ import { generateId } from "@/utils/id";
 import type { PhotoAsset } from "@/types/photo";
 
 export function CreateFlow() {
+  const router = useRouter();
   const flow = useCreateQuest();
   const { user } = useAuth();
   const { profile } = useUserProfile();
@@ -100,6 +102,7 @@ export function CreateFlow() {
           startPhoto: uploaded,
         });
         flow.reset();
+        router.push("/");
         return;
       }
 

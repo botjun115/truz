@@ -30,11 +30,11 @@ export function TextPostCard({
   };
 
   return (
-    <article className="border-b border-white/10 px-5 py-5">
+    <article className="border-b border-line px-5 py-5 dark:border-white/10">
       <header className="mb-3 flex items-center gap-3">
         <ProfileAvatar name={post.authorName} avatarDataUrl={avatarUrl} size={48} />
-        <p className="min-w-0 flex-1 truncate text-[17px] font-bold text-white">{post.authorName}</p>
-        <time className="shrink-0 text-[13px] text-white/55" dateTime={post.createdAt?.toISOString()}>
+        <p className="min-w-0 flex-1 truncate text-[17px] font-bold text-ink dark:text-white">{post.authorName}</p>
+        <time className="shrink-0 text-[13px] text-soft dark:text-white/55" dateTime={post.createdAt?.toISOString()}>
           {formatPostedAt(post.createdAt)}
         </time>
       </header>
@@ -47,29 +47,29 @@ export function TextPostCard({
           />
         </div>
       ) : null}
-      <p className="whitespace-pre-wrap text-[16px] leading-6 text-white/85">{post.text}</p>
+      <p className="whitespace-pre-wrap text-[16px] leading-6 text-ink dark:text-white/85">{post.text}</p>
       <button
         type="button"
         onClick={() => setCommentsOpen((open) => !open)}
         aria-label="Open comments"
-        className="mt-4 flex items-center gap-2 text-white/75"
+        className="mt-4 flex items-center gap-2 text-ink/80 dark:text-white/75"
       >
         <MessageCircle size={22} strokeWidth={2} />
         <span className="text-[15px] font-semibold">{comments.comments.length}</span>
       </button>
       {commentsOpen ? (
-        <section className="mt-4 border-t border-white/10 pt-4">
+        <section className="mt-4 border-t border-line pt-4 dark:border-white/10">
           {comments.loading && comments.comments.length === 0 ? (
-            <p className="mb-3 text-[15px] text-white/55">Loading…</p>
+            <p className="mb-3 text-[15px] text-soft dark:text-white/55">Loading…</p>
           ) : null}
           {comments.error ? (
-            <p className="mb-3 text-[15px] text-white/55">{comments.error}</p>
+            <p className="mb-3 text-[15px] text-soft dark:text-white/55">{comments.error}</p>
           ) : null}
           <div className="mb-3 space-y-3">
             {comments.comments.map((comment) => (
               <p key={comment.id} className="text-[15px] leading-5">
-                <span className="mr-2 font-bold text-white">{comment.author}</span>
-                <span className="text-white/70">{comment.text}</span>
+                <span className="mr-2 font-bold text-ink dark:text-white">{comment.author}</span>
+                <span className="text-ink/80 dark:text-white/70">{comment.text}</span>
               </p>
             ))}
           </div>
@@ -82,13 +82,13 @@ export function TextPostCard({
                 if (event.key === "Enter") void submitComment();
               }}
               placeholder={`Comment as ${post.authorName}...`}
-              className="min-w-0 flex-1 rounded-full border border-white/5 bg-[#202020] px-5 py-3 text-[15px] text-white outline-none placeholder:text-white/35"
+              className="min-w-0 flex-1 rounded-full border border-line bg-surface-2 px-5 py-3 text-[15px] text-ink outline-none placeholder:text-faint dark:border-white/5 dark:bg-[#202020] dark:text-white dark:placeholder:text-white/35"
             />
             <button
               type="button"
               disabled={!commentText.trim() || comments.submitting}
               onClick={() => void submitComment()}
-              className="rounded-full bg-white px-4 py-3 text-[15px] font-bold text-black disabled:opacity-35"
+              className="rounded-full bg-ink px-4 py-3 text-[15px] font-bold text-bg disabled:opacity-35 dark:bg-white dark:text-black"
             >
               Post
             </button>

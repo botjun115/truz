@@ -62,12 +62,14 @@ function sharedRows(
   ownAvatarUrl: string | null,
   publicAvatars: Record<string, string>,
 ): Array<{ key: string; item: FeedItem } | { key: string; post: TextPost }> {
-  return posts.map((post) => {
+  return posts.flatMap((post): Array<{ key: string; item: FeedItem } | { key: string; post: TextPost }> => {
     const avatarUrl =
       publicAvatars[post.authorId] ??
       (currentUserId !== null && post.authorId === currentUserId ? ownAvatarUrl : null);
     const item = questFeedItem(post, avatarUrl);
-    return item ? { key: post.id, item } : { key: post.id, post };
+    if (item) return [{ key: post.id, item }];
+    if (post.photoUrl) return [{ key: post.id, post }];
+    return [];
   });
 }
 
@@ -132,10 +134,10 @@ export function HomeFeed() {
           transition={{ duration: 0.25, ease: EASE.out }}
         >
           {sharedPosts.error ? (
-            <p className="px-5 py-4 text-sm leading-6 text-white/70">{sharedPosts.error}</p>
+            <p className="px-5 py-4 text-sm leading-6 text-soft dark:text-white/70">{sharedPosts.error}</p>
           ) : null}
           {sharedPosts.loading ? (
-            <p className="px-5 py-4 text-sm text-white/55">投稿を読み込み中…</p>
+            <p className="px-5 py-4 text-sm text-soft dark:text-white/55">投稿を読み込み中…</p>
           ) : null}
           <FeedList items={activeItems} onEndQuest={startEndFlow} />
           {sharedCards.map((row) =>
