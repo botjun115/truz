@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
+import { FeedCard } from "@/components/Cards/FeedCard";
 import { FeedList } from "@/components/Feed/FeedList";
 import { TextPostCard } from "@/components/Feed/TextPostCard";
 import { HomeHeader } from "@/components/Header/HomeHeader";
@@ -11,7 +12,53 @@ import { useQuestContext } from "@/context/QuestContext";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
 import { MOCK_FEED_FOLLOWING, MOCK_FEED_FOR_YOU } from "@/lib/mockFeed";
 import { questToFeedItem } from "@/lib/questToFeedItem";
-import type { FeedTab } from "@/types/feed";
+import { isQuestFeedPost, type TextPost } from "@/lib/textPost";
+import type { FeedItem, FeedTab } from "@/types/feed";
+import type { PhotoAsset } from "@/types/photo";
+
+function questFeedItem(post: TextPost): FeedItem | null {
+  if (!isQuestFeedPost(post)) return null;
+  const createdAt = post.createdAt?.getTime() ?? Date.now();
+  const startTimestamp = createdAt - post.durationMs;
+  const photo = (uri: string, kind: "start" | "end", at: number): PhotoAsset => ({
+    id: `${post.id}_${kind}`,
+    kind,
+    uri,
+    width: 0,
+    height: 0,
+    createdAt: at,
+  });
+  return {
+    id: post.id,
+    author: {
+      id: post.authorId,
+      displayName: post.authorName,
+      avatarUrl: null,
+      createdAt,
+    },
+    quest: {
+      id: post.id,
+      questName: post.text,
+      status: "completed",
+      startPhoto: photo(post.startPhotoUrl, "start", startTimestamp),
+      endPhoto: photo(post.endPhotoUrl, "end", createdAt),
+      startTimestamp,
+      endTimestamp: createdAt,
+      durationMs: post.durationMs,
+    },
+    reactions: [],
+    createdAt,
+  };
+}
+
+function sharedRows(
+  posts: TextPost[],
+): Array<{ key: string; item: FeedItem } | { key: string; post: TextPost }> {
+  return posts.map((post) => {
+    const item = questFeedItem(post);
+    return item ? { key: post.id, item } : { key: post.id, post };
+  });
+}
 
 /** Home Feed画面全体(タブ状態 + モックデータ + 自分の公開クエストの出し分け) */
 export function HomeFeed() {
@@ -20,8 +67,12 @@ export function HomeFeed() {
   const { startEndFlow } = useCreateQuest();
   const sharedPosts = useFeedPosts();
 
+  const sharedCards = useMemo(() => sharedRows(sharedPosts.posts), [sharedPosts.posts]);
   const followingItems = useMemo(
-    () => [...quests.map(questToFeedItem), ...MOCK_FEED_FOLLOWING],
+    () => [
+      ...quests.filter((quest) => quest.status === "active").map(questToFeedItem),
+      ...MOCK_FEED_FOLLOWING,
+    ],
     [quests],
   );
   const items = tab === "following" ? followingItems : MOCK_FEED_FOR_YOU;
@@ -42,9 +93,13 @@ export function HomeFeed() {
           {sharedPosts.loading ? (
             <p className="px-5 py-4 text-sm text-white/55">投稿を読み込み中…</p>
           ) : null}
-          {sharedPosts.posts.map((post) => (
-            <TextPostCard key={post.id} post={post} />
-          ))}
+          {sharedCards.map((row) =>
+            "item" in row ? (
+              <FeedCard key={row.key} item={row.item} />
+            ) : (
+              <TextPostCard key={row.key} post={row.post} />
+            ),
+          )}
           <FeedList items={items} onEndQuest={startEndFlow} />
         </motion.div>
       </main>

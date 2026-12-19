@@ -29,7 +29,20 @@ export function ProfilePostGrid({ quests, onSelect }: ProfilePostGridProps) {
           onClick={() => onSelect?.(quest.id)}
           className="relative aspect-[9/16] overflow-hidden rounded-media bg-surface-2"
         >
-          {quest.startPhoto ? (
+          {quest.startPhoto && quest.endPhoto ? (
+            <span className="absolute inset-0 grid grid-cols-2">
+              <img
+                src={quest.startPhoto.uri}
+                alt={`${quest.questName} START`}
+                className="h-full w-full object-cover"
+              />
+              <img
+                src={quest.endPhoto.uri}
+                alt={`${quest.questName} END`}
+                className="h-full w-full object-cover"
+              />
+            </span>
+          ) : quest.startPhoto ? (
             <img
               src={quest.startPhoto.uri}
               alt={quest.questName}

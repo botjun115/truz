@@ -11,8 +11,38 @@ import { useAuth } from "@/context/AuthContext";
 import { useQuestContext } from "@/context/QuestContext";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
 import { useUserProfile } from "@/hooks/useUserProfile";
-import { formatPostedAt, type TextPost } from "@/lib/textPost";
+import { formatPostedAt, isQuestFeedPost, type TextPost } from "@/lib/textPost";
 import type { Quest } from "@/types/quest";
+
+function questPostToQuest(post: TextPost): Quest | null {
+  if (!isQuestFeedPost(post)) return null;
+  const createdAt = post.createdAt?.getTime() ?? 0;
+  const startTimestamp = createdAt - post.durationMs;
+  return {
+    id: post.id,
+    questName: post.text,
+    status: "completed",
+    startPhoto: {
+      id: `${post.id}_start`,
+      kind: "start",
+      uri: post.startPhotoUrl,
+      width: 0,
+      height: 0,
+      createdAt: startTimestamp,
+    },
+    endPhoto: {
+      id: `${post.id}_end`,
+      kind: "end",
+      uri: post.endPhotoUrl,
+      width: 0,
+      height: 0,
+      createdAt,
+    },
+    startTimestamp,
+    endTimestamp: createdAt,
+    durationMs: post.durationMs,
+  };
+}
 
 function photoPostToQuest(post: TextPost & { photoUrl: string }): Quest {
   const createdAt = post.createdAt?.getTime() ?? 0;
@@ -46,9 +76,13 @@ export function ProfileScreen() {
   const { posts } = useFeedPosts();
   const { quests } = useQuestContext();
   const router = useRouter();
-  const myTextPosts = useMemo(
+  const myPostsFromFeed = useMemo(
     () => posts.filter((post) => user !== null && post.authorId === user.id),
     [posts, user],
+  );
+  const myTextPosts = useMemo(
+    () => myPostsFromFeed.filter((post) => !isQuestFeedPost(post)),
+    [myPostsFromFeed],
   );
 
   const myPosts = useMemo(
@@ -56,12 +90,20 @@ export function ProfileScreen() {
     [quests],
   );
   const gridQuests = useMemo<Quest[]>(() => {
-    const sharedPhotos = myTextPosts.flatMap((post) => {
+    const sharedQuests = myPostsFromFeed.flatMap((post) => {
+      const questPost = questPostToQuest(post);
+      if (questPost) return [questPost];
       if (!post.photoUrl) return [];
       return [photoPostToQuest({ ...post, photoUrl: post.photoUrl })];
     });
-    return [...sharedPhotos, ...myPosts];
-  }, [myTextPosts, myPosts]);
+    const sharedStartUrls = new Set(
+      sharedQuests.flatMap((quest) => (quest.startPhoto ? [quest.startPhoto.uri] : [])),
+    );
+    const localOnly = myPosts.filter(
+      (quest) => !quest.startPhoto || !sharedStartUrls.has(quest.startPhoto.uri),
+    );
+    return [...sharedQuests, ...localOnly];
+  }, [myPostsFromFeed, myPosts]);
 
   return (
     <div className="page-shell">

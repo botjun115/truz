@@ -16,7 +16,18 @@ export interface TextPost {
   authorName: string;
   text: string;
   photoUrl: string | null;
+  startPhotoUrl: string | null;
+  endPhotoUrl: string | null;
+  durationMs: number | null;
   createdAt: Date | null;
+}
+
+export function isQuestFeedPost(post: TextPost): post is TextPost & {
+  startPhotoUrl: string;
+  endPhotoUrl: string;
+  durationMs: number;
+} {
+  return post.startPhotoUrl !== null && post.endPhotoUrl !== null && post.durationMs !== null;
 }
 
 function readPhotoUrl(value: unknown): string | null {
@@ -24,6 +35,11 @@ function readPhotoUrl(value: unknown): string | null {
   const photoUrl = value.trim();
   if (!photoUrl.startsWith("https://") || photoUrl.length > 2048) return null;
   return photoUrl;
+}
+
+function readDurationMs(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) return null;
+  return value;
 }
 
 export function textPostsCollection(db: Firestore) {
@@ -47,8 +63,33 @@ export function readTextPost(id: string, data: Record<string, unknown>): TextPos
     authorName,
     text: data.text,
     photoUrl: readPhotoUrl(data.photoUrl),
+    startPhotoUrl: readPhotoUrl(data.startPhotoUrl),
+    endPhotoUrl: readPhotoUrl(data.endPhotoUrl),
+    durationMs: readDurationMs(data.durationMs),
     createdAt,
   };
+}
+
+export async function saveQuestFeedPost(
+  db: Firestore,
+  input: {
+    authorId: string;
+    authorName: string;
+    text: string;
+    startPhotoUrl: string;
+    endPhotoUrl: string;
+    durationMs: number;
+  },
+): Promise<void> {
+  await addDoc(textPostsCollection(db), {
+    authorId: input.authorId,
+    authorName: input.authorName,
+    text: input.text,
+    startPhotoUrl: input.startPhotoUrl,
+    endPhotoUrl: input.endPhotoUrl,
+    durationMs: input.durationMs,
+    createdAt: serverTimestamp(),
+  });
 }
 
 export async function savePhotoFeedPost(

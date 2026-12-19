@@ -6,10 +6,17 @@ import { Loader2 } from "lucide-react";
 export interface PostButtonProps {
   onPost: () => void;
   isPosting: boolean;
+  label?: string;
+  postingLabel?: string;
 }
 
 /** 投稿ボタン(擬似アップロード中はスピナー表示) */
-export function PostButton({ onPost, isPosting }: PostButtonProps) {
+export function PostButton({
+  onPost,
+  isPosting,
+  label = "Post",
+  postingLabel = "Posting…",
+}: PostButtonProps) {
   return (
     <motion.button
       type="button"
@@ -21,10 +28,10 @@ export function PostButton({ onPost, isPosting }: PostButtonProps) {
       {isPosting ? (
         <>
           <Loader2 size={18} className="animate-spin" />
-          Posting…
+          {postingLabel}
         </>
       ) : (
-        "Post"
+        label
       )}
     </motion.button>
   );

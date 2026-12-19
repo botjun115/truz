@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Heart, MessageCircle } from "lucide-react";
 import { usePostComments } from "@/hooks/usePostComments";
 import type { FeedItem } from "@/types/feed";
+import { formatDuration, formatTime, formatTimeAgo } from "@/utils/time";
 
 export interface FeedCardProps {
   item: FeedItem;
@@ -105,18 +106,22 @@ function loadLiked(postId: string): boolean {
   }
 }
 
+function isVideoUri(uri: string): boolean {
+  return /\.(mp4|webm|mov)(?:$|\?)/i.test(uri);
+}
+
 function VideoPanel({
   uri,
   label,
+  elapsed,
 }: {
   uri: string | null;
   label: "START" | "END";
+  elapsed: string;
 }) {
-  console.log("[TRUZ] VideoPanel URI:", uri);
-
   return (
     <div className="relative aspect-[9/16] min-w-0 overflow-hidden rounded-[24px] border border-white/10 bg-[#1b1b1b]">
-      {uri ? (
+      {uri && isVideoUri(uri) ? (
         <video
           key={uri}
           src={uri}
@@ -124,40 +129,9 @@ function VideoPanel({
           playsInline
           preload="auto"
           className="h-full w-full bg-black object-contain"
-          onLoadedMetadata={(event) => {
-            const video = event.currentTarget;
-
-            console.log("[TRUZ] Video loaded:", {
-              uri,
-              duration: video.duration,
-              width: video.videoWidth,
-              height: video.videoHeight,
-              readyState: video.readyState,
-            });
-          }}
-          onError={(event) => {
-            const video = event.currentTarget;
-
-            console.error("[TRUZ] Video error:", {
-              uri,
-              errorCode: video.error?.code,
-              errorMessage: video.error?.message,
-              readyState: video.readyState,
-              networkState: video.networkState,
-            });
-          }}
-          onClick={(event) => {
-            const video = event.currentTarget;
-
-            if (video.paused) {
-              void video.play().catch((playError) => {
-                console.error("[TRUZ] Video play failed:", playError);
-              });
-            } else {
-              video.pause();
-            }
-          }}
         />
+      ) : uri ? (
+        <img src={uri} alt={label} className="h-full w-full object-cover" />
       ) : (
         <div className="flex h-full w-full items-center justify-center">
           <span className="text-5xl text-white/15">▶</span>
@@ -165,7 +139,7 @@ function VideoPanel({
       )}
 
       <div className="absolute bottom-3 left-3 rounded-full bg-black/75 px-3 py-1 font-mono text-[12px] font-bold tracking-[0.08em] text-white">
-        {label} ・ 3s
+        {label} ・ {elapsed}
       </div>
     </div>
   );
@@ -185,7 +159,10 @@ export function FeedCard({
       data.profile,
   );
 
+  const quest = item.quest;
+  const durationMs = quest?.durationMs ?? null;
   const userName =
+    item.author?.displayName ||
     getString(data, [
       "userName",
       "username",
@@ -202,6 +179,7 @@ export function FeedCard({
     "You";
 
   const avatarUri =
+    item.author?.avatarUrl ||
     getString(data, [
       "avatarUri",
       "avatarUrl",
@@ -215,57 +193,72 @@ export function FeedCard({
       "photoURL",
     ]);
 
-  const postedAt = getString(
-    data,
-    [
-      "timeAgo",
-      "postedAtLabel",
-      "createdAtLabel",
-      "relativeTime",
-    ],
-    "now",
-  );
+  const postedAt =
+    typeof item.createdAt === "number"
+      ? formatTimeAgo(item.createdAt)
+      : getString(
+          data,
+          [
+            "timeAgo",
+            "postedAtLabel",
+            "createdAtLabel",
+            "relativeTime",
+          ],
+          "now",
+        );
 
-  const durationLabel = getString(
-    data,
-    [
-      "durationLabel",
-      "elapsedLabel",
-      "timeLabel",
-      "questDuration",
-    ],
-    "0 sec",
-  );
+  const durationLabel = quest
+    ? durationMs !== null
+      ? formatDuration(durationMs)
+      : ""
+    : getString(
+        data,
+        [
+          "durationLabel",
+          "elapsedLabel",
+          "timeLabel",
+          "questDuration",
+        ],
+        "0 sec",
+      );
 
-  const questName = getString(
-    data,
-    [
-      "questName",
-      "title",
-      "caption",
-      "text",
-      "name",
-    ],
-    "Untitled Quest",
-  );
+  const questName =
+    quest?.questName ||
+    getString(
+      data,
+      [
+        "questName",
+        "title",
+        "caption",
+        "text",
+        "name",
+      ],
+      "Untitled Quest",
+    );
 
-  const startVideoUri = getVideoUri(data, [
-    "startVideo",
-    "startVideoAsset",
-    "startVideoUri",
-    "startUri",
-    "beforeVideo",
-    "before",
-  ]);
+  const startVideoUri =
+    quest?.startPhoto?.uri ||
+    getVideoUri(data, [
+      "startVideo",
+      "startVideoAsset",
+      "startVideoUri",
+      "startUri",
+      "beforeVideo",
+      "before",
+    ]);
 
-  const endVideoUri = getVideoUri(data, [
-    "endVideo",
-    "endVideoAsset",
-    "endVideoUri",
-    "endUri",
-    "afterVideo",
-    "after",
-  ]);
+  const endVideoUri =
+    quest?.endPhoto?.uri ||
+    getVideoUri(data, [
+      "endVideo",
+      "endVideoAsset",
+      "endVideoUri",
+      "endUri",
+      "afterVideo",
+      "after",
+    ]);
+  const startElapsed = "00:00";
+  const endElapsed = formatTime(durationMs ?? 0);
 
  
 
@@ -365,11 +358,13 @@ const toggleLike = () => {
         <VideoPanel
           uri={startVideoUri}
           label="START"
+          elapsed={startElapsed}
         />
 
         <VideoPanel
           uri={endVideoUri}
           label="END"
+          elapsed={endElapsed}
         />
       </div>
 
@@ -418,7 +413,7 @@ const toggleLike = () => {
         </span>
 
         <span className="text-white/65">
-          {questName}
+          {durationLabel ? `${durationLabel} ${questName}` : questName}
         </span>
       </p>
 
