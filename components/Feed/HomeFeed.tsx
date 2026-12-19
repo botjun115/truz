@@ -14,9 +14,16 @@ import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { auth, db } from "@/lib/firebase/firebase";
-import { publishProfileAvatar, saveUserAvatar } from "@/lib/publicAvatar";
+import {
+  avatarUrlBelongsToUser,
+  loadUserAvatar,
+  publishProfileAvatar,
+  resolveOwnAvatarUrl,
+  saveUserAvatar,
+} from "@/lib/publicAvatar";
 import { questToFeedItem } from "@/lib/questToFeedItem";
 import { isQuestFeedPost, type TextPost } from "@/lib/textPost";
+import { normalizeProfileName } from "@/lib/uniqueName";
 import type { FeedItem, FeedTab } from "@/types/feed";
 import type { PhotoAsset } from "@/types/photo";
 
@@ -55,16 +62,27 @@ function questFeedItem(post: TextPost, avatarUrl: string | null): FeedItem | nul
   };
 }
 
+function isOwnPost(
+  post: TextPost,
+  currentUserId: string | null,
+  profileName: string,
+): boolean {
+  if (currentUserId !== null && post.authorId === currentUserId) return true;
+  const localName = normalizeProfileName(profileName);
+  return localName.length > 0 && localName !== "you" && normalizeProfileName(post.authorName) === localName;
+}
+
 function sharedRows(
   posts: TextPost[],
   currentUserId: string | null,
+  profileName: string,
   ownAvatarUrl: string | null,
   publicAvatars: Record<string, string>,
 ): Array<{ key: string; item: FeedItem } | { key: string; post: TextPost }> {
   return posts.flatMap((post): Array<{ key: string; item: FeedItem } | { key: string; post: TextPost }> => {
     const avatarUrl =
       publicAvatars[post.authorId] ??
-      (currentUserId !== null && post.authorId === currentUserId ? ownAvatarUrl : null);
+      (isOwnPost(post, currentUserId, profileName) ? ownAvatarUrl : null);
     const item = questFeedItem(post, avatarUrl);
     if (item) return [{ key: post.id, item }];
     if (post.photoUrl) return [{ key: post.id, post }];
@@ -80,35 +98,53 @@ export function HomeFeed() {
   const { profile, hydrated, update } = useUserProfile();
   const { startEndFlow } = useCreateQuest();
   const sharedPosts = useFeedPosts();
+  const [avatarEpoch, setAvatarEpoch] = useState(0);
 
   const authorIds = useMemo(
     () => sharedPosts.posts.map((post) => post.authorId),
     [sharedPosts.posts],
   );
-  const publicAvatars = useAuthorAvatars(authorIds);
+  const publicAvatars = useAuthorAvatars(authorIds, avatarEpoch);
   const sharedCards = useMemo(
     () =>
       sharedRows(
         sharedPosts.posts,
         user?.id ?? null,
-        profile.avatarPublicUrl ?? profile.avatarDataUrl,
+        profile.name,
+        resolveOwnAvatarUrl(profile),
         publicAvatars,
       ),
-    [sharedPosts.posts, user?.id, profile.avatarPublicUrl, profile.avatarDataUrl, publicAvatars],
+    [sharedPosts.posts, user?.id, profile.name, profile.avatarPublicUrl, profile.avatarDataUrl, publicAvatars],
   );
 
   useEffect(() => {
-    if (!hydrated || !user || !profile.avatarDataUrl?.startsWith("data:")) return;
-    if (profile.avatarPublicUrl) return;
+    if (!hydrated || !user) return;
+    const localDataUrl = profile.avatarDataUrl?.startsWith("data:") ? profile.avatarDataUrl : null;
+    const localPublicUrl =
+      profile.avatarPublicUrl && avatarUrlBelongsToUser(profile.avatarPublicUrl, user.id)
+        ? profile.avatarPublicUrl
+        : null;
+    if (!localDataUrl && !localPublicUrl) return;
     const currentUser = auth.currentUser;
     if (!currentUser) return;
     let cancelled = false;
-    void currentUser
-      .getIdToken()
-      .then((idToken) => publishProfileAvatar(profile.avatarDataUrl ?? "", idToken))
-      .then((avatarUrl) => saveUserAvatar(db, user.id, avatarUrl).then(() => avatarUrl))
-      .then((avatarUrl) => {
-        if (!cancelled) update({ avatarPublicUrl: avatarUrl });
+    void loadUserAvatar(db, user.id)
+      .then(async (existing) => {
+        if (existing && avatarUrlBelongsToUser(existing, user.id)) {
+          if (!cancelled && profile.avatarPublicUrl !== existing) {
+            update({ avatarPublicUrl: existing });
+          }
+          return;
+        }
+        const avatarUrl = localDataUrl
+          ? await publishProfileAvatar(localDataUrl, await currentUser.getIdToken())
+          : localPublicUrl;
+        if (!avatarUrl) return;
+        await saveUserAvatar(db, user.id, avatarUrl);
+        if (!cancelled) {
+          update({ avatarPublicUrl: avatarUrl });
+          setAvatarEpoch((value) => value + 1);
+        }
       })
       .catch(() => undefined);
     return () => {
@@ -145,8 +181,8 @@ export function HomeFeed() {
                 post={row.post}
                 avatarUrl={
                   publicAvatars[row.post.authorId] ??
-                  (user?.id && row.post.authorId === user.id
-                    ? profile.avatarPublicUrl ?? profile.avatarDataUrl
+                  (isOwnPost(row.post, user?.id ?? null, profile.name)
+                    ? resolveOwnAvatarUrl(profile)
                     : null)
                 }
               />

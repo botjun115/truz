@@ -42,6 +42,7 @@ export function OnboardingScreen({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const publishedAvatarUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (step !== "hello") return;
@@ -55,6 +56,7 @@ export function OnboardingScreen({
       update({
         name: name.trim().slice(0, NAME_MAX),
         avatarDataUrl,
+        avatarPublicUrl: publishedAvatarUrlRef.current,
         coverDataUrl,
       });
     }, SPLASH_MS);
@@ -142,6 +144,7 @@ export function OnboardingScreen({
         try {
           const avatarUrl = await publishProfileAvatar(avatarDataUrl, await currentUser.getIdToken());
           await saveUserAvatar(db, user.id, avatarUrl);
+          publishedAvatarUrlRef.current = avatarUrl;
         } catch {
           // HomeFeed retries publishing the local avatar after setup.
         }

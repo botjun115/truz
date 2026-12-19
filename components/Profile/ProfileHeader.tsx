@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Settings } from "lucide-react";
 import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
 import { ROUTES } from "@/constants/routes";
+import { resolveOwnAvatarUrl } from "@/lib/publicAvatar";
 import type { UserProfile } from "@/types/profile";
 
 export interface ProfileHeaderProps {
@@ -53,7 +54,9 @@ export function ProfileHeader({
           <div className="z-10 flex items-center gap-4">
             <ProfileAvatar
               name={profile.name}
-              avatarDataUrl={profile.avatarDataUrl}
+              avatarDataUrl={
+                isOwnProfile ? resolveOwnAvatarUrl(profile) : profile.avatarDataUrl
+              }
               size={76}
               className="border-4 border-bg"
             />

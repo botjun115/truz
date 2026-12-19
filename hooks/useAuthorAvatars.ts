@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import { db } from "@/lib/firebase/firebase";
 import { loadAuthorAvatars } from "@/lib/publicAvatar";
 
-export function useAuthorAvatars(authorIds: string[]): Record<string, string> {
+export function useAuthorAvatars(
+  authorIds: string[],
+  refreshKey = 0,
+): Record<string, string> {
   const [avatars, setAvatars] = useState<Record<string, string>>({});
   const key = [...new Set(authorIds.filter((id) => id.length > 0))].sort().join("\n");
 
@@ -22,7 +25,7 @@ export function useAuthorAvatars(authorIds: string[]): Record<string, string> {
     return () => {
       cancelled = true;
     };
-  }, [key]);
+  }, [key, refreshKey]);
 
   return avatars;
 }

@@ -9,7 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { applyTheme, useUserProfile } from "@/hooks/useUserProfile";
 import { auth, db } from "@/lib/firebase/firebase";
 import { imageFileToResizedDataUrl } from "@/lib/imageFile";
-import { publishProfileAvatar, saveUserAvatar } from "@/lib/publicAvatar";
+import { publishProfileAvatar, resolveOwnAvatarUrl, saveUserAvatar } from "@/lib/publicAvatar";
 import type { ProfileThemePreference } from "@/types/profile";
 
 const NAME_MAX = 30;
@@ -141,7 +141,11 @@ export function SettingsScreen() {
         <section className="space-y-3">
           <SectionLabel>Profile Photo</SectionLabel>
           <div className="flex items-center gap-4">
-            <ProfileAvatar name={name} avatarDataUrl={avatarDataUrl} size={64} />
+            <ProfileAvatar
+              name={name}
+              avatarDataUrl={avatarDataUrl ?? resolveOwnAvatarUrl(profile)}
+              size={64}
+            />
             <button
               type="button"
               onClick={() => avatarInputRef.current?.click()}

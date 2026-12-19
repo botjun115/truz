@@ -12,7 +12,9 @@ import { useQuestContext } from "@/context/QuestContext";
 import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
 import { useUserProfile } from "@/hooks/useUserProfile";
+import { resolveOwnAvatarUrl } from "@/lib/publicAvatar";
 import { isQuestFeedPost, type TextPost } from "@/lib/textPost";
+import { normalizeProfileName } from "@/lib/uniqueName";
 import type { UserProfile } from "@/types/profile";
 import type { Quest } from "@/types/quest";
 
@@ -99,7 +101,11 @@ export function ProfileScreen({ userId }: { userId?: string }) {
       bio: "",
       avatarDataUrl:
         publicAvatars[userId] ??
-        (user?.id === userId ? profile.avatarPublicUrl ?? profile.avatarDataUrl : null),
+        (user?.id === userId ||
+        (normalizeProfileName(namedPost?.authorName ?? "") === normalizeProfileName(profile.name) &&
+          normalizeProfileName(profile.name) !== "you")
+          ? resolveOwnAvatarUrl(profile)
+          : null),
       coverDataUrl: null,
     };
   }, [isOwnProfile, userId, profile, myPostsFromFeed, publicAvatars, user?.id]);

@@ -6,6 +6,7 @@ import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
 import { APP_NAME } from "@/constants/config";
 import { ROUTES } from "@/constants/routes";
 import { useUserProfile } from "@/hooks/useUserProfile";
+import { resolveOwnAvatarUrl } from "@/lib/publicAvatar";
 import type { FeedTab } from "@/types/feed";
 
 export interface HomeHeaderProps {
@@ -28,8 +29,11 @@ export function HomeHeader({ tab, onTabChange }: HomeHeaderProps) {
             aria-label="Open profile"
             className="shrink-0"
           >
-           <ProfileAvatar
-  name={profile.name} avatarDataUrl={profile.avatarDataUrl} size={40}/>
+          <ProfileAvatar
+            name={profile.name}
+            avatarDataUrl={resolveOwnAvatarUrl(profile)}
+            size={40}
+          />
           </button>
           <p className="font-sans text-[28px] font-bold leading-none tracking-[2px] text-ink">
             {APP_NAME} <span className="text-accent">•</span>

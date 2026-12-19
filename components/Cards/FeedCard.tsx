@@ -195,6 +195,11 @@ export function FeedCard({
       "avatarUrl",
       "photoURL",
     ]);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [avatarUri]);
 
   const postedAt =
     typeof item.createdAt === "number"
@@ -344,11 +349,12 @@ const toggleLike = () => {
           }}
           className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2 text-lg font-bold text-ink dark:bg-[#202020] dark:text-white"
         >
-          {avatarUri ? (
+          {avatarUri && !avatarFailed ? (
             <img
               src={avatarUri}
               alt={`${userName} profile`}
               className="h-full w-full object-cover"
+              onError={() => setAvatarFailed(true)}
             />
           ) : (
             getInitial(userName)

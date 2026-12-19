@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   documentId,
+  getDoc,
   getDocs,
   query,
   setDoc,
@@ -18,6 +19,24 @@ export function readPublicAvatarUrl(value: unknown): string | null {
   const url = value.trim();
   if (!url.startsWith(R2_PUBLIC_PREFIX) || url.length > 2048) return null;
   return url;
+}
+
+export function avatarUrlBelongsToUser(url: string, uid: string): boolean {
+  return url.includes(`/users/${uid}/`);
+}
+
+export function resolveOwnAvatarUrl(profile: {
+  avatarDataUrl: string | null;
+  avatarPublicUrl?: string | null;
+}): string | null {
+  if (profile.avatarDataUrl?.startsWith("data:")) return profile.avatarDataUrl;
+  return profile.avatarPublicUrl ?? profile.avatarDataUrl;
+}
+
+export async function loadUserAvatar(db: Firestore, uid: string): Promise<string | null> {
+  const snapshot = await getDoc(doc(db, COLLECTIONS.users, uid));
+  if (!snapshot.exists()) return null;
+  return readPublicAvatarUrl(snapshot.data().avatarUrl);
 }
 
 export async function publishProfileAvatar(dataUrl: string, idToken: string): Promise<string> {
