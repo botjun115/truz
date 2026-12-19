@@ -15,7 +15,6 @@ import { useFeedPosts } from "@/hooks/useFeedPosts";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { auth, db } from "@/lib/firebase/firebase";
 import { publishProfileAvatar, saveUserAvatar } from "@/lib/publicAvatar";
-import { MOCK_FEED_FOLLOWING, MOCK_FEED_FOR_YOU } from "@/lib/mockFeed";
 import { questToFeedItem } from "@/lib/questToFeedItem";
 import { isQuestFeedPost, type TextPost } from "@/lib/textPost";
 import type { FeedItem, FeedTab } from "@/types/feed";
@@ -73,7 +72,7 @@ function sharedRows(
   });
 }
 
-/** Home Feed画面全体(タブ状態 + モックデータ + 自分の公開クエストの出し分け) */
+/** Home Feed画面全体(タブ状態 + 公開投稿 + 自分の公開クエストの出し分け) */
 export function HomeFeed() {
   const [tab, setTab] = useState<FeedTab>("following");
   const { quests } = useQuestContext();
@@ -120,9 +119,6 @@ export function HomeFeed() {
     () => quests.filter((quest) => quest.status === "active").map(questToFeedItem),
     [quests],
   );
-  const followingItems = MOCK_FEED_FOLLOWING;
-  const items = tab === "following" ? followingItems : MOCK_FEED_FOR_YOU;
-
   return (
     <>
       <HomeHeader tab={tab} onTabChange={setTab} />
@@ -156,7 +152,6 @@ export function HomeFeed() {
               />
             ),
           )}
-          <FeedList items={items} />
         </motion.div>
       </main>
     </>
