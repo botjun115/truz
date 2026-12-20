@@ -12,7 +12,7 @@ export interface CameraViewProps {
 
 /**
  * ポートレート(9:16)のカメラプレビュー面。
- * object-coverで縦長の携帯型エリアを埋める。オーバーレイはchildrenで重ねる。
+ * object-containで映像全体を残し、余白は黒背景にする。オーバーレイはchildrenで重ねる。
  */
 export function CameraView({ videoRef, status, error, children }: CameraViewProps) {
   return (
@@ -22,7 +22,7 @@ export function CameraView({ videoRef, status, error, children }: CameraViewProp
         autoPlay
         playsInline
         muted
-        className={`absolute inset-0 h-full w-full object-cover ${
+        className={`absolute inset-0 h-full w-full bg-black object-contain ${
           status === "live" ? "block" : "hidden"
         }`}
       />

@@ -134,7 +134,7 @@ function VideoPanel({
           className="h-full w-full bg-black object-contain"
         />
       ) : uri ? (
-        <img src={uri} alt={label} className="h-full w-full object-cover" />
+        <img src={uri} alt={label} className="h-full w-full bg-black object-contain" />
       ) : (
         <div className="flex h-full w-full items-center justify-center">
           <span className="text-5xl text-white/15">▶</span>
