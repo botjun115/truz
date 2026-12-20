@@ -121,20 +121,11 @@ function FeedPhoto({
   label: "START" | "END";
 }) {
   return (
-    <>
-      <img
-        src={uri}
-        alt=""
-        aria-hidden
-        className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl"
-      />
-      <div className="absolute inset-0 bg-black/30" />
-      <img
-        src={uri}
-        alt={label}
-        className="absolute inset-0 h-full w-full object-contain"
-      />
-    </>
+    <img
+      src={uri}
+      alt={label}
+      className="absolute inset-0 h-full w-full object-cover object-center"
+    />
   );
 }
 
