@@ -32,6 +32,12 @@ function oneXZoom(zoom: { min: number; max: number }) {
   return zoom.max;
 }
 
+function slightlyWiderZoom(zoom: { min: number; max: number }) {
+  const target = 0.9;
+  if (target >= zoom.min && target <= zoom.max) return target;
+  return oneXZoom(zoom);
+}
+
 function isPortraitUi() {
   if (typeof window === "undefined") return true;
   return window.innerHeight >= window.innerWidth;
@@ -47,6 +53,10 @@ function portraitVideoConstraints(facing: FacingMode): MediaTrackConstraints[] {
       },
       { facingMode: { ideal: facing } },
     ];
+  }
+
+  if (facing === "user") {
+    return [{ facingMode: { ideal: facing } }];
   }
 
   return [
@@ -133,7 +143,10 @@ export function useCamera(): UseCameraResult {
             videoTrack.getCapabilities() as VideoTrackCapabilitiesWithZoom;
 
           if (capabilities.zoom) {
-            const zoom = oneXZoom(capabilities.zoom);
+            const zoom =
+              facing === "user"
+                ? slightlyWiderZoom(capabilities.zoom)
+                : oneXZoom(capabilities.zoom);
 
             try {
               await videoTrack.applyConstraints({

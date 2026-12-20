@@ -53,9 +53,17 @@ export function CameraLauncher({
       const sourceWidth = video.videoWidth;
       const sourceHeight = video.videoHeight;
       const portraitUi = window.innerHeight >= window.innerWidth;
+      const frontCamera = camera.facingMode === "user";
+      const previewAspect = frontCamera ? 9 / 15 : 9 / 16;
+      const sourceAspect = sourceWidth / sourceHeight;
+      const shouldCropWidth = portraitUi && (
+        frontCamera
+          ? sourceAspect > previewAspect
+          : sourceWidth > sourceHeight
+      );
 
-      if (portraitUi && sourceWidth > sourceHeight) {
-        const cropWidth = Math.round(sourceHeight * (9 / 16));
+      if (shouldCropWidth) {
+        const cropWidth = Math.round(sourceHeight * previewAspect);
         const cropX = Math.round((sourceWidth - cropWidth) / 2);
         canvas.width = cropWidth;
         canvas.height = sourceHeight;
@@ -69,6 +77,22 @@ export function CameraLauncher({
           0,
           cropWidth,
           sourceHeight,
+        );
+      } else if (portraitUi && frontCamera && sourceAspect < previewAspect) {
+        const cropHeight = Math.round(sourceWidth / previewAspect);
+        const cropY = Math.round((sourceHeight - cropHeight) / 2);
+        canvas.width = sourceWidth;
+        canvas.height = cropHeight;
+        context.drawImage(
+          video,
+          0,
+          cropY,
+          sourceWidth,
+          cropHeight,
+          0,
+          0,
+          sourceWidth,
+          cropHeight,
         );
       } else {
         canvas.width = sourceWidth;
@@ -119,6 +143,7 @@ export function CameraLauncher({
         videoRef={camera.videoRef}
         status={camera.status}
         error={camera.error}
+        facingMode={camera.facingMode}
       >
         {captureError ? (
           <div className="absolute left-4 right-4 top-20 rounded-lg bg-black/70 p-3 text-center text-sm text-white">
