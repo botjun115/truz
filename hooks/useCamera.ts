@@ -59,9 +59,17 @@ export function useCamera(): UseCameraResult {
       stopTracks();
       try {
         const media = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: facing },
-          },
+          video:
+            facing === "environment"
+              ? {
+                  facingMode: { ideal: facing },
+                  width: { ideal: 720 },
+                  height: { ideal: 1280 },
+                  aspectRatio: { ideal: 9 / 16 },
+                }
+              : {
+                  facingMode: { ideal: facing },
+                },
           audio: true,
         });
         const [videoTrack] = media.getVideoTracks();

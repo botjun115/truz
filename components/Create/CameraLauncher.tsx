@@ -98,6 +98,7 @@ export function CameraLauncher({
         videoRef={camera.videoRef}
         status={camera.status}
         error={camera.error}
+        facingMode={camera.facingMode}
       >
         {captureError ? (
           <div className="absolute left-4 right-4 top-20 rounded-lg bg-black/70 p-3 text-center text-sm text-white">
