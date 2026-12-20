@@ -51,7 +51,7 @@ export async function publishProfileAvatar(dataUrl: string, idToken: string): Pr
 }
 
 export async function saveUserAvatar(db: Firestore, uid: string, avatarUrl: string): Promise<void> {
-  await setDoc(doc(db, COLLECTIONS.users, uid), { avatarUrl });
+  await setDoc(doc(db, COLLECTIONS.users, uid), { avatarUrl }, { merge: true });
 }
 
 export async function loadAuthorAvatars(

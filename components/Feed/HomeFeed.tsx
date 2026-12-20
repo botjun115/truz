@@ -11,9 +11,12 @@ import { useAuth } from "@/context/AuthContext";
 import { useCreateQuest } from "@/context/CreateQuestContext";
 import { useQuestContext } from "@/context/QuestContext";
 import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
+import { useAuthorPrivacy } from "@/hooks/useAuthorPrivacy";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
+import { useFollowingIds } from "@/hooks/useFollowingIds";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { auth, db } from "@/lib/firebase/firebase";
+import { canViewAuthorPosts, saveUserPrivacy } from "@/lib/privacy";
 import {
   avatarUrlBelongsToUser,
   loadUserAvatar,
@@ -105,16 +108,32 @@ export function HomeFeed() {
     [sharedPosts.posts],
   );
   const publicAvatars = useAuthorAvatars(authorIds, avatarEpoch);
+  const authorPrivacy = useAuthorPrivacy(authorIds);
+  const followingIds = useFollowingIds();
+  const visiblePosts = useMemo(
+    () =>
+      sharedPosts.posts.filter((post) => {
+        if (user?.id && post.authorId === user.id) return true;
+        if (!(post.authorId in authorPrivacy)) return false;
+        return canViewAuthorPosts(
+          user?.id ?? null,
+          post.authorId,
+          authorPrivacy[post.authorId] === true,
+          followingIds,
+        );
+      }),
+    [sharedPosts.posts, user?.id, authorPrivacy, followingIds],
+  );
   const sharedCards = useMemo(
     () =>
       sharedRows(
-        sharedPosts.posts,
+        visiblePosts,
         user?.id ?? null,
         profile.name,
         resolveOwnAvatarUrl(profile),
         publicAvatars,
       ),
-    [sharedPosts.posts, user?.id, profile.name, profile.avatarPublicUrl, profile.avatarDataUrl, publicAvatars],
+    [visiblePosts, user?.id, profile.name, profile.avatarPublicUrl, profile.avatarDataUrl, publicAvatars],
   );
 
   useEffect(() => {
@@ -151,6 +170,11 @@ export function HomeFeed() {
       cancelled = true;
     };
   }, [hydrated, user, profile.avatarDataUrl, profile.avatarPublicUrl, update]);
+
+  useEffect(() => {
+    if (!hydrated || !user) return;
+    void saveUserPrivacy(db, user.id, profile.isPrivate).catch(() => undefined);
+  }, [hydrated, user, profile.isPrivate]);
   const activeItems = useMemo(
     () => quests.filter((quest) => quest.status === "active").map(questToFeedItem),
     [quests],

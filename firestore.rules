@@ -7,26 +7,47 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    match /users/{userId} {
-      allow read: if request.auth != null;
+    function signedIn() {
+      return request.auth != null;
+    }
 
-      allow create, update: if request.auth != null
-        && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(["avatarUrl"])
-        && request.resource.data.avatarUrl is string
-        && request.resource.data.avatarUrl.size() > 0
-        && request.resource.data.avatarUrl.size() <= 2048
-        && request.resource.data.avatarUrl.matches(
+    function userIsPrivate(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid)).data.get("isPrivate", false) == true;
+    }
+
+    function validAvatarUrl(url) {
+      return url is string
+        && url.size() > 0
+        && url.size() <= 2048
+        && url.matches(
           "^https://pub-fe540460f66949e39ed706f73b6a2af5\\.r2\\.dev/.*"
+        );
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn();
+
+      allow create, update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(["avatarUrl", "isPrivate"])
+        && request.resource.data.keys().size() > 0
+        && (
+          !("avatarUrl" in request.resource.data)
+          || validAvatarUrl(request.resource.data.avatarUrl)
+        )
+        && (
+          !("isPrivate" in request.resource.data)
+          || request.resource.data.isPrivate is bool
         );
 
       allow delete: if false;
     }
 
     match /usernames/{nameKey} {
-      allow read: if request.auth != null;
+      allow read: if signedIn();
 
-      allow create: if request.auth != null
+      allow create: if signedIn()
         && nameKey.size() > 0
         && nameKey.size() <= 30
         && request.resource.data.keys().hasOnly(["uid", "name"])
@@ -38,10 +59,69 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    match /feed/{postId} {
-      allow read: if request.auth != null;
+    match /follows/{followId} {
+      allow read: if signedIn();
 
-      allow create: if request.auth != null
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(["followerId", "followedId", "createdAt"])
+        && request.resource.data.followerId is string
+        && request.resource.data.followedId is string
+        && request.resource.data.followerId != request.resource.data.followedId
+        && followId == request.resource.data.followerId + "_" + request.resource.data.followedId
+        && request.resource.data.createdAt == request.time
+        && (
+          (
+            request.resource.data.followerId == request.auth.uid
+            && !userIsPrivate(request.resource.data.followedId)
+          )
+          || (
+            request.resource.data.followedId == request.auth.uid
+            && exists(/databases/$(database)/documents/followRequests/$(request.resource.data.followerId + "_" + request.auth.uid))
+          )
+        );
+
+      allow delete: if signedIn()
+        && (
+          resource.data.followerId == request.auth.uid
+          || resource.data.followedId == request.auth.uid
+        );
+
+      allow update: if false;
+    }
+
+    match /followRequests/{requestId} {
+      allow read: if signedIn()
+        && (
+          resource.data.fromId == request.auth.uid
+          || resource.data.toId == request.auth.uid
+        );
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(["fromId", "toId", "fromName", "createdAt"])
+        && request.resource.data.fromId == request.auth.uid
+        && request.resource.data.toId is string
+        && request.resource.data.toId != request.auth.uid
+        && requestId == request.auth.uid + "_" + request.resource.data.toId
+        && request.resource.data.fromName is string
+        && request.resource.data.fromName.size() > 0
+        && request.resource.data.fromName.size() <= 40
+        && request.resource.data.createdAt == request.time
+        && userIsPrivate(request.resource.data.toId)
+        && !exists(/databases/$(database)/documents/follows/$(request.auth.uid + "_" + request.resource.data.toId));
+
+      allow delete: if signedIn()
+        && (
+          resource.data.fromId == request.auth.uid
+          || resource.data.toId == request.auth.uid
+        );
+
+      allow update: if false;
+    }
+
+    match /feed/{postId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
         && request.resource.data.authorId == request.auth.uid
         && request.resource.data.authorName is string
         && request.resource.data.authorName.size() > 0
@@ -106,9 +186,9 @@ service cloud.firestore {
     }
 
     match /feed/{postId}/comments/{commentId} {
-      allow read: if request.auth != null;
+      allow read: if signedIn();
 
-      allow create: if request.auth != null
+      allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
           "authorId",
           "authorName",

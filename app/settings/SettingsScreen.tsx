@@ -9,6 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { applyTheme, useUserProfile } from "@/hooks/useUserProfile";
 import { auth, db } from "@/lib/firebase/firebase";
 import { imageFileToResizedDataUrl } from "@/lib/imageFile";
+import { saveUserPrivacy } from "@/lib/privacy";
 import { publishProfileAvatar, resolveOwnAvatarUrl, saveUserAvatar } from "@/lib/publicAvatar";
 import type { ProfileThemePreference } from "@/types/profile";
 
@@ -97,6 +98,20 @@ export function SettingsScreen() {
     });
     if (!ok) {
       setError("保存容量が上限を超えました。画像を小さいものに変えてお試しください。");
+      return;
+    }
+    try {
+      if (!user) {
+        throw new Error("ログインしていないため、公開設定を保存できません。");
+      }
+      await saveUserPrivacy(db, user.id, isPrivate);
+    } catch (privacyError) {
+      const message = privacyError instanceof Error ? privacyError.message : "";
+      setError(
+        message.toLowerCase().includes("permission")
+          ? "公開設定を保存できませんでした。Firestoreのルール公開が必要です。"
+          : message || "公開設定を保存できませんでした。",
+      );
       return;
     }
     const needsPublish =

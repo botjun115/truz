@@ -1,0 +1,175 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+  type Firestore,
+  type Unsubscribe,
+} from "firebase/firestore";
+import { COLLECTIONS } from "@/lib/firebase/collections";
+import { loadUserPrivacy } from "@/lib/privacy";
+
+export type FollowRelation = "none" | "requested" | "following";
+
+export interface FollowRequest {
+  id: string;
+  fromId: string;
+  fromName: string;
+}
+
+export function followDocId(followerId: string, followedId: string): string {
+  return `${followerId}_${followedId}`;
+}
+
+export function followRequestDocId(fromId: string, toId: string): string {
+  return `${fromId}_${toId}`;
+}
+
+export async function loadFollowRelation(
+  db: Firestore,
+  viewerId: string,
+  targetId: string,
+): Promise<FollowRelation> {
+  if (!viewerId || !targetId || viewerId === targetId) return "none";
+  const followSnap = await getDoc(doc(db, COLLECTIONS.follows, followDocId(viewerId, targetId)));
+  if (followSnap.exists()) return "following";
+  const requestSnap = await getDoc(
+    doc(db, COLLECTIONS.followRequests, followRequestDocId(viewerId, targetId)),
+  );
+  return requestSnap.exists() ? "requested" : "none";
+}
+
+export async function followUser(
+  db: Firestore,
+  viewerId: string,
+  targetId: string,
+  viewerName: string,
+): Promise<FollowRelation> {
+  if (!viewerId || !targetId || viewerId === targetId) {
+    throw new Error("自分自身はフォローできません。");
+  }
+  const current = await loadFollowRelation(db, viewerId, targetId);
+  if (current !== "none") return current;
+
+  const isPrivate = await loadUserPrivacy(db, targetId);
+  if (isPrivate) {
+    await setDoc(doc(db, COLLECTIONS.followRequests, followRequestDocId(viewerId, targetId)), {
+      fromId: viewerId,
+      toId: targetId,
+      fromName: viewerName.trim().slice(0, 40) || "User",
+      createdAt: serverTimestamp(),
+    });
+    return "requested";
+  }
+
+  await setDoc(doc(db, COLLECTIONS.follows, followDocId(viewerId, targetId)), {
+    followerId: viewerId,
+    followedId: targetId,
+    createdAt: serverTimestamp(),
+  });
+  return "following";
+}
+
+export async function unfollowUser(
+  db: Firestore,
+  viewerId: string,
+  targetId: string,
+): Promise<void> {
+  await deleteDoc(doc(db, COLLECTIONS.follows, followDocId(viewerId, targetId)));
+  await deleteDoc(doc(db, COLLECTIONS.followRequests, followRequestDocId(viewerId, targetId)));
+}
+
+export async function cancelFollowRequest(
+  db: Firestore,
+  viewerId: string,
+  targetId: string,
+): Promise<void> {
+  await deleteDoc(doc(db, COLLECTIONS.followRequests, followRequestDocId(viewerId, targetId)));
+}
+
+export async function approveFollowRequest(
+  db: Firestore,
+  ownerId: string,
+  fromId: string,
+): Promise<void> {
+  await setDoc(doc(db, COLLECTIONS.follows, followDocId(fromId, ownerId)), {
+    followerId: fromId,
+    followedId: ownerId,
+    createdAt: serverTimestamp(),
+  });
+  await deleteDoc(doc(db, COLLECTIONS.followRequests, followRequestDocId(fromId, ownerId)));
+}
+
+export async function denyFollowRequest(
+  db: Firestore,
+  ownerId: string,
+  fromId: string,
+): Promise<void> {
+  await deleteDoc(doc(db, COLLECTIONS.followRequests, followRequestDocId(fromId, ownerId)));
+}
+
+export function subscribeFollowingIds(
+  db: Firestore,
+  viewerId: string,
+  onChange: (ids: Set<string>) => void,
+  onError: () => void,
+): Unsubscribe {
+  return onSnapshot(
+    query(collection(db, COLLECTIONS.follows), where("followerId", "==", viewerId)),
+    (snapshot) => {
+      const ids = new Set<string>();
+      snapshot.forEach((followDoc) => {
+        const followedId = followDoc.data().followedId;
+        if (typeof followedId === "string" && followedId) ids.add(followedId);
+      });
+      onChange(ids);
+    },
+    () => onError(),
+  );
+}
+
+export function subscribeIncomingFollowRequests(
+  db: Firestore,
+  ownerId: string,
+  onChange: (requests: FollowRequest[]) => void,
+  onError: () => void,
+): Unsubscribe {
+  return onSnapshot(
+    query(collection(db, COLLECTIONS.followRequests), where("toId", "==", ownerId)),
+    (snapshot) => {
+      const requests: FollowRequest[] = [];
+      snapshot.forEach((requestDoc) => {
+        const data = requestDoc.data();
+        if (typeof data.fromId !== "string" || !data.fromId) return;
+        requests.push({
+          id: requestDoc.id,
+          fromId: data.fromId,
+          fromName:
+            typeof data.fromName === "string" && data.fromName.trim()
+              ? data.fromName.trim()
+              : "User",
+        });
+      });
+      onChange(requests);
+    },
+    () => onError(),
+  );
+}
+
+export async function loadFollowingIds(db: Firestore, viewerId: string): Promise<Set<string>> {
+  const snapshot = await getDocs(
+    query(collection(db, COLLECTIONS.follows), where("followerId", "==", viewerId)),
+  );
+  const ids = new Set<string>();
+  snapshot.forEach((followDoc) => {
+    const followedId = followDoc.data().followedId;
+    if (typeof followedId === "string" && followedId) ids.add(followedId);
+  });
+  return ids;
+}

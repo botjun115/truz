@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { FollowButton } from "@/components/Profile/FollowButton";
+import { FollowRequests } from "@/components/Profile/FollowRequests";
 import { PrivateArchive } from "@/components/Profile/PrivateArchive";
 import { ProfileHeader } from "@/components/Profile/ProfileHeader";
 import { ProfilePostGrid } from "@/components/Profile/ProfilePostGrid";
@@ -11,7 +13,10 @@ import { useAuth } from "@/context/AuthContext";
 import { useQuestContext } from "@/context/QuestContext";
 import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
+import { useFollowingIds } from "@/hooks/useFollowingIds";
 import { useUserProfile } from "@/hooks/useUserProfile";
+import { db } from "@/lib/firebase/firebase";
+import { canViewAuthorPosts, loadUserPrivacy } from "@/lib/privacy";
 import { resolveOwnAvatarUrl } from "@/lib/publicAvatar";
 import { isQuestFeedPost, type TextPost } from "@/lib/textPost";
 import { normalizeProfileName } from "@/lib/uniqueName";
@@ -87,10 +92,47 @@ export function ProfileScreen({ userId }: { userId?: string }) {
     [viewedUserId],
   );
   const publicAvatars = useAuthorAvatars(viewedAvatarIds);
+  const followingIds = useFollowingIds();
+  const [viewedIsPrivate, setViewedIsPrivate] = useState(false);
+  const [privacyLoaded, setPrivacyLoaded] = useState(false);
   const myPostsFromFeed = useMemo(
     () => posts.filter((post) => viewedUserId !== null && post.authorId === viewedUserId),
     [posts, viewedUserId],
   );
+  const canViewPosts =
+    privacyLoaded &&
+    canViewAuthorPosts(
+      user?.id ?? null,
+      viewedUserId ?? "",
+      isOwnProfile ? profile.isPrivate : viewedIsPrivate,
+      followingIds,
+    );
+
+  useEffect(() => {
+    if (!viewedUserId || isOwnProfile) {
+      setViewedIsPrivate(profile.isPrivate);
+      setPrivacyLoaded(true);
+      return;
+    }
+    let cancelled = false;
+    setPrivacyLoaded(false);
+    void loadUserPrivacy(db, viewedUserId)
+      .then((next) => {
+        if (!cancelled) {
+          setViewedIsPrivate(next);
+          setPrivacyLoaded(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setViewedIsPrivate(false);
+          setPrivacyLoaded(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewedUserId, isOwnProfile, profile.isPrivate]);
   const viewedProfile = useMemo<UserProfile>(() => {
     if (isOwnProfile || !userId) return profile;
     const namedPost = myPostsFromFeed.find((post) => post.authorName.trim().length > 0);
@@ -130,11 +172,24 @@ export function ProfileScreen({ userId }: { userId?: string }) {
       : [];
     return [...sharedQuests, ...localOnly];
   }, [myPostsFromFeed, myPosts, isOwnProfile]);
+  const visibleGridQuests = canViewPosts ? gridQuests : [];
 
   return (
     <div className="page-shell">
       <main className="flex-1 pb-24">
-        <ProfileHeader profile={viewedProfile} isOwnProfile={isOwnProfile || !userId} />
+        <ProfileHeader
+          profile={viewedProfile}
+          isOwnProfile={isOwnProfile || !userId}
+          action={
+            !isOwnProfile && user && viewedUserId ? (
+              <FollowButton
+                viewerId={user.id}
+                viewerName={profile.name}
+                targetId={viewedUserId}
+              />
+            ) : null
+          }
+        />
 
      
 
@@ -142,12 +197,19 @@ export function ProfileScreen({ userId }: { userId?: string }) {
           <SponsoredSlot />
         </div>
 
+        {isOwnProfile || !userId ? <FollowRequests /> : null}
+
         <div className="mt-6 px-5">
           <h2 className="mb-3 font-mono text-xs font-semibold uppercase tracking-widest text-soft">
             Posts
           </h2>
-          {hydrated ? (
-            <ProfilePostGrid quests={gridQuests} onSelect={() => router.push("/")} />
+          {hydrated && privacyLoaded && !canViewPosts ? (
+            <p className="py-10 text-center text-sm text-soft">
+              This account is private. Follow to see their posts.
+            </p>
+          ) : null}
+          {hydrated && canViewPosts ? (
+            <ProfilePostGrid quests={visibleGridQuests} onSelect={() => router.push("/")} />
           ) : null}
         </div>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Settings } from "lucide-react";
 import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
@@ -11,11 +12,13 @@ export interface ProfileHeaderProps {
   profile: UserProfile;
   /** 他人のプロフィールならFollowボタンを出せる設計 */
   isOwnProfile?: boolean;
+  action?: ReactNode;
 }
 
 export function ProfileHeader({
   profile,
   isOwnProfile = true,
+  action,
 }: ProfileHeaderProps) {
   const router = useRouter();
 
@@ -65,6 +68,7 @@ export function ProfileHeader({
               {profile.name}
             </h1>
           </div>
+          {action ? <div className="z-10 pb-1">{action}</div> : null}
 
         </div>
       </div>

@@ -3,6 +3,8 @@ export const COLLECTIONS = {
   quests: "quests",
   feed: "feed",
   notifications: "notifications",
+  follows: "follows",
+  followRequests: "followRequests",
 } as const;
 
 export type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];
