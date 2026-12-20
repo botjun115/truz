@@ -1,7 +1,7 @@
 import type { ShareTarget } from "@/types/share";
 import type { SupportReactionType } from "@/types/reaction";
 
-export const APP_NAME = "TRUZ";
+export const APP_NAME = "Truz";
 export const APP_TAGLINE = "Effort can be proven.";
 
 export const RECORD_DURATION_MS = 3000;

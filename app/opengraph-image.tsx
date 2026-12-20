@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "TRUZ（トゥルーズ）｜努力と挑戦を記録・共有するSNS";
+export const alt = "Truz（トゥルーズ）｜努力と挑戦を記録・共有するSNS";
 export const size = {
   width: 1200,
   height: 630,
@@ -31,7 +31,7 @@ export default function OpenGraphImage() {
             letterSpacing: 8,
           }}
         >
-          TRUZ
+          Truz
           <span style={{ color: "#00ff66", marginLeft: 16 }}>•</span>
         </div>
         <div

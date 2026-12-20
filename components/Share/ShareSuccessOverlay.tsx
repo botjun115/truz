@@ -20,11 +20,11 @@ export interface ShareSuccessOverlayProps {
 function buildShareData(questName?: string, shareUrl?: string) {
   const name = questName?.trim();
   const text = name
-    ? `I just completed "${name}" on TRUZ! 🔥`
-    : "I just completed my challenge on TRUZ! 🔥";
+    ? `I just completed "${name}" on Truz! 🔥`
+    : "I just completed my challenge on Truz! 🔥";
   const url =
     shareUrl ?? (typeof window !== "undefined" ? window.location.origin : "https://truz.app");
-  return { title: "TRUZ", text, url };
+  return { title: "Truz", text, url };
 }
 
 export function ShareSuccessOverlay({ open, onDone, questName, shareUrl }: ShareSuccessOverlayProps) {

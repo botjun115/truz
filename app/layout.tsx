@@ -12,15 +12,15 @@ const plexMono = IBM_Plex_Mono({
 });
 
 const SITE_URL = "https://truz.dev";
-const SITE_TITLE = "TRUZ（トゥルーズ）｜努力と挑戦を記録・共有するSNS";
+const SITE_TITLE = "Truz（トゥルーズ）｜努力と挑戦を記録・共有するSNS";
 const SITE_DESCRIPTION =
-  "TRUZは、努力を記録するSNSです。加工なしで挑戦をSTARTからENDまで残し、日々の努力を共有できます。";
+  "Truzは、努力を記録するSNSです。加工なしで挑戦をSTARTからENDまで残し、日々の努力を共有できます。";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: SITE_TITLE, template: "%s · TRUZ" },
+  title: { default: SITE_TITLE, template: "%s · Truz" },
   description: SITE_DESCRIPTION,
-  applicationName: "TRUZ",
+  applicationName: "Truz",
   alternates: {
     canonical: "https://truz.dev/",
   },
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     url: "https://truz.dev/",
     type: "website",
-    siteName: "TRUZ",
+    siteName: "Truz",
     locale: "ja_JP",
   },
 };
@@ -41,8 +41,8 @@ export const metadata: Metadata = {
 const websiteJsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
-  name: "TRUZ",
-  alternateName: ["トゥルーズ", "TRUZ SNS", "トゥルーズ SNS"],
+  name: "Truz",
+  alternateName: ["トゥルーズ", "Truz SNS", "トゥルーズ SNS"],
   url: `${SITE_URL}/`,
   description: SITE_DESCRIPTION,
   inLanguage: "ja",
