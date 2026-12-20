@@ -16,6 +16,41 @@ const BUCKET_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
 
 let client: S3Client | null = null;
 let clientAccountId = "";
+let clockOffsetMs: number | null = null;
+let clockOffsetCheckedAt = 0;
+
+const CLOCK_OFFSET_TTL_MS = 5 * 60 * 1000;
+
+async function signingClockOffsetMs(): Promise<number> {
+  const now = Date.now();
+  if (clockOffsetMs !== null && now - clockOffsetCheckedAt < CLOCK_OFFSET_TTL_MS) {
+    return clockOffsetMs;
+  }
+
+  const startedAt = Date.now();
+  try {
+    const response = await fetch("https://www.cloudflare.com/", { method: "HEAD" });
+    const remoteTime = Date.parse(response.headers.get("date") ?? "");
+    if (Number.isFinite(remoteTime)) {
+      const localMidpoint = startedAt + (Date.now() - startedAt) / 2;
+      clockOffsetMs = Math.round(remoteTime - localMidpoint);
+      clockOffsetCheckedAt = Date.now();
+      if (Math.abs(clockOffsetMs) > 30_000) {
+        console.error("[TRUZ] r2 signing clock adjusted by seconds:", Math.round(clockOffsetMs / 1000));
+      }
+      return clockOffsetMs;
+    }
+  } catch (error) {
+    console.error(
+      "[TRUZ] r2 signing clock check failed:",
+      error instanceof Error ? error.name : "unknown",
+    );
+  }
+
+  clockOffsetMs = 0;
+  clockOffsetCheckedAt = Date.now();
+  return 0;
+}
 
 export function readR2Config(): R2Config {
   const accountId = process.env.R2_ACCOUNT_ID?.trim() ?? "";
@@ -89,7 +124,9 @@ export async function createPresignedUpload(input: {
     ContentType: input.contentType,
   });
 
+  const signingDate = new Date(Date.now() + (await signingClockOffsetMs()));
   return getSignedUrl(getR2Client(config), command, {
     expiresIn: input.expiresInSeconds,
+    signingDate,
   });
 }

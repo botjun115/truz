@@ -3,6 +3,27 @@ export interface UploadedQuestPhoto {
   publicUrl: string;
 }
 
+export type QuestPhotoUploadStage = "upload-url" | "put";
+
+export class QuestPhotoUploadError extends Error {
+  readonly stage: QuestPhotoUploadStage;
+  readonly status: number | null;
+  readonly detail: string;
+
+  constructor(input: {
+    stage: QuestPhotoUploadStage;
+    message: string;
+    status?: number | null;
+    detail?: string;
+  }) {
+    super(input.message);
+    this.name = "QuestPhotoUploadError";
+    this.stage = input.stage;
+    this.status = input.status ?? null;
+    this.detail = input.detail ?? input.message;
+  }
+}
+
 interface UploadUrlPayload {
   key: string;
   uploadUrl: string;
@@ -19,9 +40,32 @@ function errorMessage(payload: unknown, fallback: string): string {
   return typeof message === "string" && message.trim() ? message : fallback;
 }
 
+function isNetworkFetchError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const message = error.message.trim();
+  return (
+    error.name === "TypeError" &&
+    (message === "Load failed" ||
+      message === "Failed to fetch" ||
+      message === "NetworkError when attempting to fetch resource." ||
+      message.toLowerCase().includes("fetch"))
+  );
+}
+
+function networkDetail(error: unknown): string {
+  if (error instanceof Error) {
+    return `${error.name}: ${error.message}`;
+  }
+  return "unknown network error";
+}
+
 function readUploadPayload(payload: unknown): UploadUrlPayload {
   if (typeof payload !== "object" || payload === null) {
-    throw new Error("アップロードURLを発行できませんでした。");
+    throw new QuestPhotoUploadError({
+      stage: "upload-url",
+      message: "アップロードURLを発行できませんでした。",
+      detail: "upload-url payload is empty",
+    });
   }
   const record = payload as Record<string, unknown>;
   const headers = record.headers;
@@ -38,7 +82,11 @@ function readUploadPayload(payload: unknown): UploadUrlPayload {
     !record.publicUrl.startsWith("https://") ||
     typeof contentType !== "string"
   ) {
-    throw new Error("写真の公開URLが設定されていません。");
+    throw new QuestPhotoUploadError({
+      stage: "upload-url",
+      message: "写真の公開URLが設定されていません。",
+      detail: "upload-url payload is invalid",
+    });
   }
   return {
     key: record.key,
@@ -54,32 +102,66 @@ export async function uploadQuestPhoto(input: {
   contentType: string;
   idToken: string;
 }): Promise<UploadedQuestPhoto> {
-  const response = await fetch("/api/media/upload-url", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${input.idToken}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      kind: "photo",
-      contentType: input.contentType,
-      size: input.file.size,
-    }),
-  });
+  let response: Response;
+  try {
+    response = await fetch("/api/media/upload-url", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${input.idToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        kind: "photo",
+        contentType: input.contentType,
+        size: input.file.size,
+      }),
+    });
+  } catch (error) {
+    throw new QuestPhotoUploadError({
+      stage: "upload-url",
+      message: isNetworkFetchError(error)
+        ? "アップロードURLの取得に失敗しました。通信状態を確認して、もう一度お試しください。"
+        : "アップロードURLを発行できませんでした。",
+      detail: networkDetail(error),
+    });
+  }
 
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(errorMessage(payload, "アップロードURLを発行できませんでした。"));
+    const apiMessage = errorMessage(payload, "アップロードURLを発行できませんでした。");
+    throw new QuestPhotoUploadError({
+      stage: "upload-url",
+      status: response.status,
+      message: `アップロードURLを取得できませんでした。${apiMessage}`,
+      detail: apiMessage,
+    });
   }
 
   const upload = readUploadPayload(payload);
-  const putResponse = await fetch(upload.uploadUrl, {
-    method: "PUT",
-    headers: { "Content-Type": upload.headers["Content-Type"] },
-    body: input.file,
-  });
+  let putResponse: Response;
+  try {
+    putResponse = await fetch(upload.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": upload.headers["Content-Type"] },
+      body: input.file,
+    });
+  } catch (error) {
+    throw new QuestPhotoUploadError({
+      stage: "put",
+      message: isNetworkFetchError(error)
+        ? "写真を保存先へ送信できませんでした。通信状態を確認して、もう一度お試しください。"
+        : "写真を保存できませんでした。",
+      detail: networkDetail(error),
+    });
+  }
+
   if (!putResponse.ok) {
-    throw new Error("写真を保存できませんでした。");
+    throw new QuestPhotoUploadError({
+      stage: "put",
+      status: putResponse.status,
+      message: "写真を保存先へ送信できませんでした。",
+      detail: `PUT ${putResponse.status} ${putResponse.statusText}`.trim(),
+    });
   }
 
   return { key: upload.key, publicUrl: upload.publicUrl };

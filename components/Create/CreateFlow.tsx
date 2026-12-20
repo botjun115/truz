@@ -13,7 +13,10 @@ import { useQuestContext } from "@/context/QuestContext";
 import { useQuest } from "@/hooks/useQuest";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { auth, db } from "@/lib/firebase/firebase";
-import { uploadQuestPhoto } from "@/lib/media/uploadQuestPhoto";
+import {
+  QuestPhotoUploadError,
+  uploadQuestPhoto,
+} from "@/lib/media/uploadQuestPhoto";
 import {
   AUTHOR_NAME_MAX_LENGTH,
   TEXT_POST_MAX_LENGTH,
@@ -48,9 +51,23 @@ export function CreateFlow() {
       throw new Error("ログインしていないため写真を保存できません。");
     }
 
-    const idToken = await currentUser.getIdToken();
-    const response = await fetch(photo.uri);
-    const blob = await response.blob();
+    let idToken: string;
+    try {
+      idToken = await currentUser.getIdToken();
+    } catch (error) {
+      console.error("[TRUZ] photo upload auth token failed:", error);
+      throw new Error("ログイン状態を確認できませんでした。もう一度お試しください。");
+    }
+
+    let blob: Blob;
+    try {
+      const response = await fetch(photo.uri);
+      blob = await response.blob();
+    } catch (error) {
+      console.error("[TRUZ] captured photo read failed:", error);
+      throw new Error("撮影した写真を読み込めませんでした。撮り直してからもう一度お試しください。");
+    }
+
     const contentType = blob.type || "image/jpeg";
     const uploaded = await uploadQuestPhoto({
       file: blob,
@@ -124,10 +141,11 @@ export function CreateFlow() {
         });
       } catch (error) {
         const code = error instanceof FirebaseError ? error.code : "unknown";
+        console.error("[TRUZ] quest firestore save failed:", { code, error });
         throw new Error(
           code === "permission-denied"
-            ? "写真の投稿を保存できません (permission-denied)。ログイン済みの本人による作成がルールで許可されていません。"
-            : `写真の投稿を保存できません (${code})`,
+            ? "END投稿を保存できません (permission-denied)。ログイン済みの本人による作成がルールで許可されていません。"
+            : `END投稿を保存できません (${code})`,
         );
       }
 
@@ -140,8 +158,19 @@ export function CreateFlow() {
       setSharedQuestName(postedQuestName);
       setShareOpen(true);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "写真を保存できませんでした。";
-      console.error("[TRUZ] photo upload failed:", message);
+      const step = flow.mode === "end" ? "END" : "START";
+      const rawMessage =
+        error instanceof Error ? error.message : "写真を保存できませんでした。";
+      const message = rawMessage.startsWith("START") || rawMessage.startsWith("END")
+        ? rawMessage
+        : `${step}写真の保存に失敗しました。${rawMessage}`;
+      console.error("[TRUZ] quest photo save failed:", {
+        step,
+        stage: error instanceof QuestPhotoUploadError ? error.stage : "flow",
+        status: error instanceof QuestPhotoUploadError ? error.status : null,
+        detail: error instanceof QuestPhotoUploadError ? error.detail : rawMessage,
+        error,
+      });
       setUploadError(message);
       throw error;
     } finally {
