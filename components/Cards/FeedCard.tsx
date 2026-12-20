@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Heart, MessageCircle } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
 import { useAuth } from "@/context/AuthContext";
 import { usePostComments } from "@/hooks/usePostComments";
 import type { FeedItem } from "@/types/feed";
-import { filledObjectFit } from "@/utils/mediaFit";
 import { formatDuration, formatTime, formatTimeAgo } from "@/utils/time";
 
 export interface FeedCardProps {
@@ -117,36 +116,25 @@ function isVideoUri(uri: string): boolean {
 function FeedPhoto({
   uri,
   label,
-  fit,
-  onFit,
 }: {
   uri: string;
   label: "START" | "END";
-  fit: "cover" | "contain";
-  onFit: (fit: "cover" | "contain") => void;
 }) {
-  const imageRef = useRef<HTMLImageElement | null>(null);
-
-  useEffect(() => {
-    const image = imageRef.current;
-    if (image?.complete) {
-      onFit(filledObjectFit(image.naturalWidth, image.naturalHeight));
-    }
-  }, [uri, onFit]);
-
   return (
-    <img
-      ref={imageRef}
-      src={uri}
-      alt={label}
-      className={`h-full w-full bg-black ${
-        fit === "cover" ? "object-cover" : "object-contain"
-      }`}
-      onLoad={(event) => {
-        const image = event.currentTarget;
-        onFit(filledObjectFit(image.naturalWidth, image.naturalHeight));
-      }}
-    />
+    <>
+      <img
+        src={uri}
+        alt=""
+        aria-hidden
+        className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl"
+      />
+      <div className="absolute inset-0 bg-black/30" />
+      <img
+        src={uri}
+        alt={label}
+        className="absolute inset-0 h-full w-full object-contain"
+      />
+    </>
   );
 }
 
@@ -159,8 +147,6 @@ function VideoPanel({
   label: "START" | "END";
   elapsed: string;
 }) {
-  const [photoFit, setPhotoFit] = useState<"cover" | "contain">("cover");
-
   return (
     <div className="relative aspect-[9/16] min-w-0 overflow-hidden rounded-[24px] border border-white/10 bg-[#1b1b1b]">
       {uri && isVideoUri(uri) ? (
@@ -173,7 +159,7 @@ function VideoPanel({
           className="h-full w-full bg-black object-contain"
         />
       ) : uri ? (
-        <FeedPhoto uri={uri} label={label} fit={photoFit} onFit={setPhotoFit} />
+        <FeedPhoto uri={uri} label={label} />
       ) : (
         <div className="flex h-full w-full items-center justify-center">
           <span className="text-5xl text-white/15">▶</span>
