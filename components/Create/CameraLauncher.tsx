@@ -44,16 +44,37 @@ export function CameraLauncher({
 
     try {
       const canvas = document.createElement("canvas");
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-
       const context = canvas.getContext("2d");
 
       if (!context) {
         throw new Error("写真を撮影できませんでした。");
       }
 
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const sourceWidth = video.videoWidth;
+      const sourceHeight = video.videoHeight;
+      const portraitUi = window.innerHeight >= window.innerWidth;
+
+      if (portraitUi && sourceWidth > sourceHeight) {
+        const cropWidth = Math.round(sourceHeight * (9 / 16));
+        const cropX = Math.round((sourceWidth - cropWidth) / 2);
+        canvas.width = cropWidth;
+        canvas.height = sourceHeight;
+        context.drawImage(
+          video,
+          cropX,
+          0,
+          cropWidth,
+          sourceHeight,
+          0,
+          0,
+          cropWidth,
+          sourceHeight,
+        );
+      } else {
+        canvas.width = sourceWidth;
+        canvas.height = sourceHeight;
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      }
 
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(

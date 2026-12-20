@@ -32,6 +32,67 @@ function oneXZoom(zoom: { min: number; max: number }) {
   return zoom.max;
 }
 
+function isPortraitUi() {
+  if (typeof window === "undefined") return true;
+  return window.innerHeight >= window.innerWidth;
+}
+
+function portraitVideoConstraints(facing: FacingMode): MediaTrackConstraints[] {
+  if (!isPortraitUi()) {
+    return [
+      {
+        facingMode: { ideal: facing },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+      },
+      { facingMode: { ideal: facing } },
+    ];
+  }
+
+  return [
+    {
+      facingMode: { ideal: facing },
+      width: { ideal: 720 },
+      height: { ideal: 1280 },
+    },
+    { facingMode: { ideal: facing } },
+  ];
+}
+
+function streamIsPortrait(media: MediaStream) {
+  const settings = media.getVideoTracks()[0]?.getSettings();
+  return Boolean(settings?.width && settings?.height && settings.height >= settings.width);
+}
+
+async function openPortraitStream(facing: FacingMode) {
+  const attempts = portraitVideoConstraints(facing);
+  let lastError: unknown;
+
+  for (const video of attempts) {
+    try {
+      const media = await navigator.mediaDevices.getUserMedia({
+        video,
+        audio: true,
+      });
+
+      if (!isPortraitUi() || streamIsPortrait(media)) {
+        return media;
+      }
+
+      media.getTracks().forEach((track) => track.stop());
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  if (lastError) throw lastError;
+
+  return navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: facing } },
+    audio: true,
+  });
+}
+
 /**
  * カメラのライブプレビューを管理する。
  * facingMode("user"/"environment")を切替可能。切替時は現在のストリームを停止して再取得する。
@@ -64,15 +125,7 @@ export function useCamera(): UseCameraResult {
       setError(null);
       stopTracks();
       try {
-        const media = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: facing },
-            width: { ideal: 720 },
-            height: { ideal: 1280 },
-            aspectRatio: { ideal: 9 / 16 },
-          },
-          audio: true,
-        });
+        const media = await openPortraitStream(facing);
         const [videoTrack] = media.getVideoTracks();
 
         if (videoTrack?.getCapabilities) {
