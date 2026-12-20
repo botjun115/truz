@@ -16,15 +16,6 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(uid)).data.get("isPrivate", false) == true;
     }
 
-    function validAvatarUrl(url) {
-      return url is string
-        && url.size() > 0
-        && url.size() <= 2048
-        && url.matches(
-          "^https://pub-fe540460f66949e39ed706f73b6a2af5\\.r2\\.dev/.*"
-        );
-    }
-
     match /users/{userId} {
       allow read: if signedIn();
 
@@ -34,7 +25,14 @@ service cloud.firestore {
         && request.resource.data.keys().size() > 0
         && (
           !("avatarUrl" in request.resource.data)
-          || validAvatarUrl(request.resource.data.avatarUrl)
+          || (
+            request.resource.data.avatarUrl is string
+            && request.resource.data.avatarUrl.size() > 0
+            && request.resource.data.avatarUrl.size() <= 2048
+            && request.resource.data.avatarUrl.matches(
+              "^https://pub-fe540460f66949e39ed706f73b6a2af5\\.r2\\.dev/.*"
+            )
+          )
         )
         && (
           !("isPrivate" in request.resource.data)
