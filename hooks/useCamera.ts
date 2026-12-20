@@ -55,18 +55,7 @@ function portraitVideoConstraints(facing: FacingMode): MediaTrackConstraints[] {
     ];
   }
 
-  if (facing === "user") {
-    return [{ facingMode: { ideal: facing } }];
-  }
-
-  return [
-    {
-      facingMode: { ideal: facing },
-      width: { ideal: 720 },
-      height: { ideal: 1280 },
-    },
-    { facingMode: { ideal: facing } },
-  ];
+  return [{ facingMode: { ideal: facing } }];
 }
 
 function streamIsPortrait(media: MediaStream) {
@@ -143,10 +132,7 @@ export function useCamera(): UseCameraResult {
             videoTrack.getCapabilities() as VideoTrackCapabilitiesWithZoom;
 
           if (capabilities.zoom) {
-            const zoom =
-              facing === "user"
-                ? slightlyWiderZoom(capabilities.zoom)
-                : oneXZoom(capabilities.zoom);
+            const zoom = slightlyWiderZoom(capabilities.zoom);
 
             try {
               await videoTrack.applyConstraints({

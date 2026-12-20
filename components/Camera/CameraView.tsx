@@ -1,39 +1,31 @@
 "use client";
 
 import { Camera } from "lucide-react";
-import type { CameraStatus, FacingMode } from "@/hooks/useCamera";
+import type { CameraStatus } from "@/hooks/useCamera";
 
 export interface CameraViewProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   status: CameraStatus;
   error: string | null;
-  facingMode?: FacingMode;
   children?: React.ReactNode;
 }
 
 /**
- * 縦長プレビュー。映像は枠いっぱいに object-cover で表示する。
- * フロントは 9:15 で、9:16 より少し広い画角にする。
+ * 9:15の縦長プレビュー。映像は枠いっぱいに object-cover で表示する。
+ * フロントとバックで同じ倍率にする。
  */
 export function CameraView({
   videoRef,
   status,
   error,
-  facingMode = "user",
   children,
 }: CameraViewProps) {
-  const frontCamera = facingMode === "user";
-  const frameAspect = frontCamera ? "9 / 15" : "9 / 16";
-  const frameWidth = frontCamera
-    ? "min(100%, calc(100dvh * 9 / 15))"
-    : "min(100%, calc(100dvh * 9 / 16))";
-
   return (
     <div
       className="relative max-h-[100dvh] overflow-hidden bg-black"
       style={{
-        aspectRatio: frameAspect,
-        width: frameWidth,
+        aspectRatio: "9 / 15",
+        width: "min(100%, calc(100dvh * 9 / 15))",
       }}
     >
       <video
