@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { PostButton } from "@/components/Create/PostButton";
 import type { PhotoAsset } from "@/types/photo";
+import { filledObjectFit } from "@/utils/mediaFit";
 import { formatDuration, formatTime } from "@/utils/time";
 
 export interface ReviewScreenProps {
@@ -17,6 +18,40 @@ export interface ReviewScreenProps {
   onPost: () => void | Promise<void>;
 }
 
+function ReviewPhoto({
+  src,
+  alt,
+  className,
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+}) {
+  const imageRef = useRef<HTMLImageElement | null>(null);
+  const [objectFit, setObjectFit] = useState<"cover" | "contain">("cover");
+
+  const updateFit = (image: HTMLImageElement) => {
+    setObjectFit(filledObjectFit(image.naturalWidth, image.naturalHeight));
+  };
+
+  useEffect(() => {
+    const image = imageRef.current;
+    if (image?.complete) updateFit(image);
+  }, [src]);
+
+  return (
+    <img
+      ref={imageRef}
+      src={src}
+      alt={alt}
+      className={`${className ?? ""} bg-black ${
+        objectFit === "cover" ? "object-cover" : "object-contain"
+      }`}
+      onLoad={(event) => updateFit(event.currentTarget)}
+    />
+  );
+}
+
 function PhotoFrame({
   photo,
   label,
@@ -27,8 +62,12 @@ function PhotoFrame({
   elapsed: string;
 }) {
   return (
-    <div className="relative aspect-[5/8] min-w-0 overflow-hidden rounded-[24px] border border-white/10 bg-black">
-      <img src={photo.uri} alt={label} className="h-full w-full bg-black object-contain" />
+    <div className="relative aspect-[9/16] min-w-0 overflow-hidden rounded-[24px] border border-white/10 bg-black">
+      <ReviewPhoto
+        src={photo.uri}
+        alt={label}
+        className="h-full w-full"
+      />
       <div className="absolute bottom-3 left-3 rounded-full bg-black/75 px-3 py-1 font-mono text-[12px] font-bold tracking-[0.08em] text-white">
         {label} ・ {elapsed}
       </div>
@@ -86,11 +125,11 @@ export function ReviewScreen({
             </p>
           </>
         ) : (
-          <div className="relative min-h-0 flex-1 overflow-hidden rounded-media bg-black">
-            <img
+          <div className="relative mx-auto aspect-[9/16] w-full max-h-[min(100%,calc(100dvh-12rem))] overflow-hidden rounded-media bg-black">
+            <ReviewPhoto
               src={photo.uri}
               alt={questName || "Quest photo"}
-              className="absolute inset-0 h-full w-full object-contain"
+              className="absolute inset-0 h-full w-full"
             />
           </div>
         )}

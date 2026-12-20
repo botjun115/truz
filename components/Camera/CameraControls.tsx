@@ -25,12 +25,12 @@ export function CameraControls({
         type="button"
         onClick={onClose}
         aria-label="Close"
-        className="absolute left-4 top-4 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm"
+        className="absolute left-4 top-[calc(env(safe-area-inset-top)+16px)] z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm"
       >
         <X size={20} />
       </button>
 
-      <div className="absolute inset-x-0 bottom-8 z-30 flex items-center justify-center">
+      <div className="absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+24px)] z-30 flex items-center justify-center">
         <motion.button
           type="button"
           onClick={onRecord}
@@ -52,7 +52,7 @@ export function CameraControls({
         onClick={onFlip}
         disabled={isRecording}
         aria-label="Flip camera"
-        className="absolute bottom-[52px] right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm disabled:opacity-50"
+        className="absolute bottom-[calc(env(safe-area-inset-bottom)+40px)] right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm disabled:opacity-50"
       >
         <SwitchCamera size={22} />
       </button>

@@ -26,6 +26,12 @@ export interface UseCameraResult {
   stop: () => void;
 }
 
+function oneXZoom(zoom: { min: number; max: number }) {
+  if (1 >= zoom.min && 1 <= zoom.max) return 1;
+  if (zoom.min > 1) return zoom.min;
+  return zoom.max;
+}
+
 /**
  * カメラのライブプレビューを管理する。
  * facingMode("user"/"environment")を切替可能。切替時は現在のストリームを停止して再取得する。
@@ -59,41 +65,48 @@ export function useCamera(): UseCameraResult {
       stopTracks();
       try {
         const media = await navigator.mediaDevices.getUserMedia({
-          video:
-            facing === "environment"
-              ? {
-                  facingMode: { ideal: facing },
-                  width: { ideal: 720 },
-                  height: { ideal: 1280 },
-                  aspectRatio: { ideal: 9 / 16 },
-                }
-              : {
-                  facingMode: { ideal: facing },
-                },
+          video: {
+            facingMode: { ideal: facing },
+            width: { ideal: 720 },
+            height: { ideal: 1280 },
+            aspectRatio: { ideal: 9 / 16 },
+          },
           audio: true,
         });
         const [videoTrack] = media.getVideoTracks();
 
-if (videoTrack?.getCapabilities) {
-  const capabilities =
-    videoTrack.getCapabilities() as VideoTrackCapabilitiesWithZoom;
+        if (videoTrack?.getCapabilities) {
+          const capabilities =
+            videoTrack.getCapabilities() as VideoTrackCapabilitiesWithZoom;
 
-  if (capabilities.zoom) {
-    try {
-      await videoTrack.applyConstraints({
-        advanced: [
-          {
-            zoom: capabilities.zoom.min,
-          } as VideoTrackConstraintsWithZoom,
-        ],
-      });
+          if (capabilities.zoom) {
+            const zoom = oneXZoom(capabilities.zoom);
 
-      console.log("[TRUZ] Camera zoom:", capabilities.zoom.min);
-    } catch (zoomError) {
-      console.warn("[TRUZ] Minimum zoom could not be applied:", zoomError);
-    }
-  }
-}
+            try {
+              await videoTrack.applyConstraints({
+                advanced: [
+                  {
+                    zoom,
+                  } as VideoTrackConstraintsWithZoom,
+                ],
+              });
+
+              console.log("[TRUZ] Camera zoom:", zoom, capabilities.zoom);
+            } catch (zoomError) {
+              console.warn("[TRUZ] 1x zoom could not be applied:", zoomError);
+            }
+          }
+        }
+
+        const settings = videoTrack?.getSettings();
+        console.log("[TRUZ] Camera stream:", {
+          facingMode: settings?.facingMode ?? facing,
+          width: settings?.width,
+          height: settings?.height,
+          aspectRatio: settings?.aspectRatio,
+          zoom: settings?.zoom,
+        });
+
         streamRef.current = media;
 
         setStream(media);

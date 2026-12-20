@@ -93,27 +93,26 @@ export function CameraLauncher({
   };
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-md items-center justify-center bg-black">
+    <div className="fixed inset-0 z-50 mx-auto flex h-[100dvh] max-w-md items-center justify-center bg-black">
       <CameraView
         videoRef={camera.videoRef}
         status={camera.status}
         error={camera.error}
-        facingMode={camera.facingMode}
       >
         {captureError ? (
           <div className="absolute left-4 right-4 top-20 rounded-lg bg-black/70 p-3 text-center text-sm text-white">
             {captureError}
           </div>
         ) : null}
-
-        <CameraControls
-          canRecord={camera.status === "live"}
-          isRecording={isCapturing}
-          onRecord={takePhoto}
-          onFlip={camera.flip}
-          onClose={onClose}
-        />
       </CameraView>
+
+      <CameraControls
+        canRecord={camera.status === "live"}
+        isRecording={isCapturing}
+        onRecord={takePhoto}
+        onFlip={camera.flip}
+        onClose={onClose}
+      />
     </div>
   );
 }
