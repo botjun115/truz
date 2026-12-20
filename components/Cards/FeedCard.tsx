@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Heart, MessageCircle } from "lucide-react";
+import { ZoomablePhoto } from "@/components/Media/PhotoLightbox";
 import { ROUTES } from "@/constants/routes";
 import { useAuth } from "@/context/AuthContext";
 import { usePostComments } from "@/hooks/usePostComments";
@@ -121,7 +122,7 @@ function FeedPhoto({
   label: "START" | "END";
 }) {
   return (
-    <img
+    <ZoomablePhoto
       src={uri}
       alt={label}
       className="absolute inset-0 h-full w-full object-cover object-center"
@@ -157,7 +158,7 @@ function VideoPanel({
         </div>
       )}
 
-      <div className="absolute bottom-3 left-3 rounded-full bg-black/75 px-3 py-1 font-mono text-[12px] font-bold tracking-[0.08em] text-white">
+      <div className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/75 px-3 py-1 font-mono text-[12px] font-bold tracking-[0.08em] text-white">
         {label} ・ {elapsed}
       </div>
     </div>

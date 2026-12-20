@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { PostButton } from "@/components/Create/PostButton";
+import { ZoomablePhoto } from "@/components/Media/PhotoLightbox";
 import type { PhotoAsset } from "@/types/photo";
 import { formatDuration, formatTime } from "@/utils/time";
 
@@ -28,12 +29,12 @@ function PhotoFrame({
 }) {
   return (
     <div className="relative aspect-[9/16] min-w-0 overflow-hidden rounded-[24px] border border-white/10 bg-black">
-      <img
+      <ZoomablePhoto
         src={photo.uri}
         alt={label}
         className="absolute inset-0 h-full w-full object-cover object-center"
       />
-      <div className="absolute bottom-3 left-3 rounded-full bg-black/75 px-3 py-1 font-mono text-[12px] font-bold tracking-[0.08em] text-white">
+      <div className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/75 px-3 py-1 font-mono text-[12px] font-bold tracking-[0.08em] text-white">
         {label} ・ {elapsed}
       </div>
     </div>
@@ -75,7 +76,7 @@ export function ReviewScreen({
           <ChevronLeft size={22} />
         </button>
 
-        <h1 className="font-display text-lg font-semibold text-ink">Review</h1>
+        <h1 className="font-display text-lg font-semibold text-ink">確認</h1>
       </header>
 
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 pb-6 pt-2">
@@ -91,7 +92,7 @@ export function ReviewScreen({
           </>
         ) : (
           <div className="relative mx-auto aspect-[9/16] w-full max-h-[min(100%,calc(100dvh-12rem))] overflow-hidden rounded-[24px] bg-black">
-            <img
+            <ZoomablePhoto
               src={photo.uri}
               alt={questName || "Quest photo"}
               className="absolute inset-0 h-full w-full object-cover object-center"
@@ -100,6 +101,15 @@ export function ReviewScreen({
         )}
 
         <p className="font-sans text-xl font-bold text-ink">{questName}</p>
+
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={isPosting}
+          className="flex h-12 w-full items-center justify-center rounded-control border border-line text-sm font-semibold text-ink disabled:opacity-50"
+        >
+          撮り直す
+        </button>
 
         <PostButton
           onPost={handlePost}

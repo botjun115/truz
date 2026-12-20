@@ -91,8 +91,7 @@ function sharedRows(
       (isOwnPost(post, currentUserId, profileName) ? ownAvatarUrl : null);
     const item = questFeedItem(post, avatarUrl);
     if (item) return [{ key: post.id, item }];
-    if (post.photoUrl) return [{ key: post.id, post }];
-    return [];
+    return [{ key: post.id, post }];
   });
 }
 

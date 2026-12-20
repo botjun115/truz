@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MessageCircle } from "lucide-react";
+import { ZoomablePhoto } from "@/components/Media/PhotoLightbox";
 import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
 import { ROUTES } from "@/constants/routes";
 import { useAuth } from "@/context/AuthContext";
@@ -55,7 +56,7 @@ export function TextPostCard({
       </header>
       {post.photoUrl ? (
         <div className="relative mb-3 aspect-[9/16] overflow-hidden rounded-media bg-black">
-          <img
+          <ZoomablePhoto
             src={post.photoUrl}
             alt={post.text}
             className="absolute inset-0 h-full w-full object-cover"

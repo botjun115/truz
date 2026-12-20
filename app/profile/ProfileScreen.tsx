@@ -9,6 +9,7 @@ import { ProfileHeader } from "@/components/Profile/ProfileHeader";
 import { ProfilePostGrid } from "@/components/Profile/ProfilePostGrid";
 import { SponsoredSlot } from "@/components/Profile/SponsoredSlot";
 import { NavigationBar } from "@/components/Navigation/NavigationBar";
+import { ROUTES } from "@/constants/routes";
 import { useAuth } from "@/context/AuthContext";
 import { useQuestContext } from "@/context/QuestContext";
 import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
@@ -18,61 +19,10 @@ import { useUserProfile } from "@/hooks/useUserProfile";
 import { db } from "@/lib/firebase/firebase";
 import { canViewAuthorPosts, loadUserPrivacy } from "@/lib/privacy";
 import { resolveOwnAvatarUrl } from "@/lib/publicAvatar";
-import { isQuestFeedPost, type TextPost } from "@/lib/textPost";
+import { isQuestFeedPost } from "@/lib/textPost";
 import { normalizeProfileName } from "@/lib/uniqueName";
+import type { ProfileGridItem } from "@/components/Profile/ProfilePostGrid";
 import type { UserProfile } from "@/types/profile";
-import type { Quest } from "@/types/quest";
-
-function questPostToQuest(post: TextPost): Quest | null {
-  if (!isQuestFeedPost(post)) return null;
-  const createdAt = post.createdAt?.getTime() ?? 0;
-  const startTimestamp = createdAt - post.durationMs;
-  return {
-    id: post.id,
-    questName: post.text,
-    status: "completed",
-    startPhoto: {
-      id: `${post.id}_start`,
-      kind: "start",
-      uri: post.startPhotoUrl,
-      width: 0,
-      height: 0,
-      createdAt: startTimestamp,
-    },
-    endPhoto: {
-      id: `${post.id}_end`,
-      kind: "end",
-      uri: post.endPhotoUrl,
-      width: 0,
-      height: 0,
-      createdAt,
-    },
-    startTimestamp,
-    endTimestamp: createdAt,
-    durationMs: post.durationMs,
-  };
-}
-
-function photoPostToQuest(post: TextPost & { photoUrl: string }): Quest {
-  const createdAt = post.createdAt?.getTime() ?? 0;
-  return {
-    id: post.id,
-    questName: post.text,
-    status: "completed",
-    startPhoto: {
-      id: post.id,
-      kind: "start",
-      uri: post.photoUrl,
-      width: 0,
-      height: 0,
-      createdAt,
-    },
-    endPhoto: null,
-    startTimestamp: createdAt,
-    endTimestamp: null,
-    durationMs: null,
-  };
-}
 
 /**
  * 自分のプロフィール画面。
@@ -155,24 +105,33 @@ export function ProfileScreen({ userId }: { userId?: string }) {
     () => quests.filter((quest) => quest.startPhoto !== null),
     [quests],
   );
-  const gridQuests = useMemo<Quest[]>(() => {
-    const sharedQuests = myPostsFromFeed.flatMap((post) => {
-      const questPost = questPostToQuest(post);
-      if (questPost) return [questPost];
-      if (!post.photoUrl) return [];
-      return [photoPostToQuest({ ...post, photoUrl: post.photoUrl })];
-    });
+  const gridItems = useMemo<ProfileGridItem[]>(() => {
+    const sharedItems = myPostsFromFeed.map((post) => ({
+      id: post.id,
+      label: post.text,
+      startUri: isQuestFeedPost(post) ? post.startPhotoUrl : post.photoUrl,
+      endUri: isQuestFeedPost(post) ? post.endPhotoUrl : null,
+    }));
     const sharedStartUrls = new Set(
-      sharedQuests.flatMap((quest) => (quest.startPhoto ? [quest.startPhoto.uri] : [])),
+      sharedItems.flatMap((item) => (item.startUri ? [item.startUri] : [])),
     );
     const localOnly = isOwnProfile
-      ? myPosts.filter(
-          (quest) => !quest.startPhoto || !sharedStartUrls.has(quest.startPhoto.uri),
-        )
+      ? myPosts
+          .filter((quest) => !quest.startPhoto || !sharedStartUrls.has(quest.startPhoto.uri))
+          .map((quest) => ({
+            id: quest.id,
+            label: quest.questName,
+            startUri: quest.startPhoto?.uri ?? null,
+            endUri: quest.endPhoto?.uri ?? null,
+          }))
       : [];
-    return [...sharedQuests, ...localOnly];
+    return [...sharedItems, ...localOnly];
   }, [myPostsFromFeed, myPosts, isOwnProfile]);
-  const visibleGridQuests = canViewPosts ? gridQuests : [];
+  const visibleGridItems = canViewPosts ? gridItems : [];
+  const sharedPostIds = useMemo(
+    () => new Set(myPostsFromFeed.map((post) => post.id)),
+    [myPostsFromFeed],
+  );
 
   return (
     <div className="page-shell">
@@ -210,7 +169,16 @@ export function ProfileScreen({ userId }: { userId?: string }) {
             </p>
           ) : null}
           {hydrated && canViewPosts ? (
-            <ProfilePostGrid quests={visibleGridQuests} onSelect={() => router.push("/")} />
+            <ProfilePostGrid
+              items={visibleGridItems}
+              onSelect={(postId) => {
+                if (sharedPostIds.has(postId)) {
+                  router.push(ROUTES.post(postId));
+                  return;
+                }
+                router.push("/");
+              }}
+            />
           ) : null}
         </div>
 

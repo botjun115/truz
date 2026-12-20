@@ -39,25 +39,7 @@ export function CreateFlow() {
   const handleCaptured = (photo: PhotoAsset) => {
     setUploadedEndUrl(null);
     setUploadError(null);
-    if (flow.mode !== "end") {
-      flow.completePhoto(photo);
-      return;
-    }
-
-    setUploading(true);
-    void uploadAndGetPhotoAsset(photo)
-      .then((uploaded) => {
-        setUploadedEndUrl(uploaded.uri);
-        flow.completePhoto(uploaded);
-      })
-      .catch((error: unknown) => {
-        const message = error instanceof Error ? error.message : "写真を保存できませんでした。";
-        setUploadError(message);
-        flow.completePhoto(photo);
-      })
-      .finally(() => {
-        setUploading(false);
-      });
+    flow.completePhoto(photo);
   };
 
   const uploadAndGetPhotoAsset = async (photo: PhotoAsset): Promise<PhotoAsset> => {
@@ -183,12 +165,6 @@ export function CreateFlow() {
           onRecordedPhoto={handleCaptured}
           onClose={flow.close}
         />
-      ) : null}
-
-      {uploading && flow.step !== "review" ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-          <p className="font-mono text-sm tracking-wider text-white">Uploading…</p>
-        </div>
       ) : null}
 
       {flow.step === "review" && flow.recordedPhoto ? (

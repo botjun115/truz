@@ -2,6 +2,7 @@
 import { motion } from "framer-motion";
 import { Square } from "lucide-react";
 import { Timer } from "@/components/Timer/Timer";
+import { ZoomablePhoto } from "@/components/Media/PhotoLightbox";
 import { VideoPlaceholder } from "@/components/Video/VideoPlaceholder";
 import { EASE } from "@/constants/animation";
 import type { Quest } from "@/types/quest";
@@ -21,10 +22,10 @@ export function ActiveQuestCard({ quest, onEnd }: ActiveQuestCardProps) {
     >
       <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-media bg-surface-2">
         {quest.startPhoto ? (
-          <img
+          <ZoomablePhoto
             src={quest.startPhoto.uri}
             alt="Quest start"
-            className="h-full w-full object-cover"
+            className="absolute inset-0 h-full w-full object-cover"
           />
         ) : (
           <VideoPlaceholder />

@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { Image as ImageIcon, X } from "lucide-react";
+import { ZoomablePhoto } from "@/components/Media/PhotoLightbox";
 import { usePrivateArchive } from "@/hooks/usePrivateArchive";
 
 export function PrivateArchive() {
@@ -65,16 +66,16 @@ export function PrivateArchive() {
               key={item.id}
               className="relative aspect-square overflow-hidden rounded-media bg-surface-2"
             >
-              <img
+              <ZoomablePhoto
                 src={item.url}
-                alt=""
+                alt="Private archive photo"
                 className="absolute inset-0 h-full w-full object-cover"
               />
               <button
                 type="button"
                 onClick={() => void archive.remove(item.id)}
                 aria-label="この写真を削除"
-                className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white"
+                className="absolute right-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white"
               >
                 <X size={14} />
               </button>
