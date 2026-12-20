@@ -27,7 +27,7 @@ function PhotoFrame({
   elapsed: string;
 }) {
   return (
-    <div className="relative aspect-[9/16] min-w-0 overflow-hidden rounded-[24px] border border-white/10 bg-black">
+    <div className="relative aspect-[5/8] min-w-0 overflow-hidden rounded-[24px] border border-white/10 bg-black">
       <img src={photo.uri} alt={label} className="h-full w-full bg-black object-contain" />
       <div className="absolute bottom-3 left-3 rounded-full bg-black/75 px-3 py-1 font-mono text-[12px] font-bold tracking-[0.08em] text-white">
         {label} ・ {elapsed}

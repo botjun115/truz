@@ -11,12 +11,12 @@ export interface CameraViewProps {
 }
 
 /**
- * ポートレート(9:16)のカメラプレビュー面。
- * object-containで映像全体を残し、余白は黒背景にする。オーバーレイはchildrenで重ねる。
+ * 縦長のカメラプレビュー面。9:16より10%短い枠にし、
+ * object-containで映像全体を残す。余白は黒背景。オーバーレイはchildrenで重ねる。
  */
 export function CameraView({ videoRef, status, error, children }: CameraViewProps) {
   return (
-    <div className="relative aspect-[9/16] w-full max-h-full overflow-hidden bg-black">
+    <div className="relative aspect-[5/8] w-full max-h-full overflow-hidden bg-black">
       <video
         ref={videoRef}
         autoPlay

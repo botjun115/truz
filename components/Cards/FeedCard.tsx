@@ -123,7 +123,7 @@ function VideoPanel({
   elapsed: string;
 }) {
   return (
-    <div className="relative aspect-[9/16] min-w-0 overflow-hidden rounded-[24px] border border-white/10 bg-[#1b1b1b]">
+    <div className="relative aspect-[5/8] min-w-0 overflow-hidden rounded-[24px] border border-white/10 bg-[#1b1b1b]">
       {uri && isVideoUri(uri) ? (
         <video
           key={uri}
