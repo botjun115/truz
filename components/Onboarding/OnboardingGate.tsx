@@ -1,7 +1,6 @@
 "use client";
 
 import { OnboardingScreen } from "@/components/Onboarding/OnboardingScreen";
-import { HomeIntro } from "@/components/Seo/HomeIntro";
 import { useAuth } from "@/context/AuthContext";
 import { useUserProfile } from "@/hooks/useUserProfile";
 
@@ -10,17 +9,12 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
   const { hydrated, needsSetup, update } = useUserProfile();
 
   if (status === "loading" || !hydrated) {
-    return (
-      <div className="page-shell">
-        <HomeIntro />
-      </div>
-    );
+    return <div className="page-shell" />;
   }
 
   if (status !== "authenticated") {
     return (
       <div className="page-shell">
-        <HomeIntro />
         <main className="flex flex-1 flex-col justify-center px-5">
           <p className="text-sm text-danger">{authError ?? "ログインできません。"}</p>
           <button

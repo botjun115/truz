@@ -6,7 +6,6 @@ import { FeedCard } from "@/components/Cards/FeedCard";
 import { FeedList } from "@/components/Feed/FeedList";
 import { TextPostCard } from "@/components/Feed/TextPostCard";
 import { HomeHeader } from "@/components/Header/HomeHeader";
-import { HomeIntro } from "@/components/Seo/HomeIntro";
 import { EASE } from "@/constants/animation";
 import { useAuth } from "@/context/AuthContext";
 import { useCreateQuest } from "@/context/CreateQuestContext";
@@ -184,7 +183,6 @@ export function HomeFeed() {
     <>
       <HomeHeader tab={tab} onTabChange={setTab} />
       <main className="page-content pt-2">
-        <HomeIntro padded={false} />
         <motion.div
           key={tab}
           initial={{ opacity: 0, x: 10 }}
