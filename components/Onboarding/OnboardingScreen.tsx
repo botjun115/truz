@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
+import { HomeIntro } from "@/components/Seo/HomeIntro";
 import { APP_NAME } from "@/constants/config";
 import { useAuth } from "@/context/AuthContext";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
@@ -166,9 +167,12 @@ export function OnboardingScreen({
           <p className="font-sans text-[28px] font-bold leading-none tracking-[2px] text-ink">
             {APP_NAME} <span className="text-accent">•</span>
           </p>
-          <h1 className="mt-8 font-display text-3xl font-semibold text-ink">
+          <p className="mt-8 font-display text-3xl font-semibold text-ink">
             {step === "hello" ? "はじめまして" : "ようこそ"}
-          </h1>
+          </p>
+          <div className="mt-6 w-full text-left">
+            <HomeIntro padded={false} />
+          </div>
         </main>
       </div>
     );
