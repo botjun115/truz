@@ -90,7 +90,8 @@ service cloud.firestore {
     match /followRequests/{requestId} {
       allow read: if signedIn()
         && (
-          resource.data.fromId == request.auth.uid
+          resource == null
+          || resource.data.fromId == request.auth.uid
           || resource.data.toId == request.auth.uid
         );
 

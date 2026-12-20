@@ -186,6 +186,7 @@ export function ProfileScreen({ userId }: { userId?: string }) {
                 viewerId={user.id}
                 viewerName={profile.name}
                 targetId={viewedUserId}
+                targetIsPrivate={privacyLoaded && viewedIsPrivate}
               />
             ) : null
           }

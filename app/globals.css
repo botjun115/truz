@@ -93,3 +93,25 @@ body {
     color: var(--color-ink);
   }
 }
+
+.feed-with-rail .page-content {
+  padding-left: 0.25rem;
+}
+
+.feed-with-rail article {
+  padding-left: 0.75rem;
+}
+
+.following-rail-scroll {
+  max-height: calc(4 * 2.75rem + 3 * 0.5rem + 0.5rem);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.following-rail-scroll::-webkit-scrollbar {
+  display: none;
+}

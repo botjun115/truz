@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { FeedCard } from "@/components/Cards/FeedCard";
 import { FeedList } from "@/components/Feed/FeedList";
+import { FollowingRail } from "@/components/Feed/FollowingRail";
 import { TextPostCard } from "@/components/Feed/TextPostCard";
 import { HomeHeader } from "@/components/Header/HomeHeader";
 import { EASE } from "@/constants/animation";
@@ -13,9 +14,11 @@ import { useQuestContext } from "@/context/QuestContext";
 import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
 import { useAuthorPrivacy } from "@/hooks/useAuthorPrivacy";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
+import { useFollowingEntries } from "@/hooks/useFollowingEntries";
 import { useFollowingIds } from "@/hooks/useFollowingIds";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { auth, db } from "@/lib/firebase/firebase";
+import { loadUserDisplayNames } from "@/lib/follows";
 import { canViewAuthorPosts, saveUserPrivacy } from "@/lib/privacy";
 import {
   avatarUrlBelongsToUser,
@@ -110,6 +113,45 @@ export function HomeFeed() {
   const publicAvatars = useAuthorAvatars(authorIds, avatarEpoch);
   const authorPrivacy = useAuthorPrivacy(authorIds);
   const followingIds = useFollowingIds();
+  const followingEntries = useFollowingEntries();
+  const followingRailIds = useMemo(
+    () => followingEntries.map((entry) => entry.id).filter((id) => id !== user?.id),
+    [followingEntries, user?.id],
+  );
+  const followingAvatars = useAuthorAvatars(followingRailIds);
+  const knownFollowNames = useMemo(() => {
+    const names: Record<string, string> = {};
+    for (const post of sharedPosts.posts) {
+      if (post.authorId && post.authorName.trim() && !names[post.authorId]) {
+        names[post.authorId] = post.authorName.trim();
+      }
+    }
+    return names;
+  }, [sharedPosts.posts]);
+  const [followNames, setFollowNames] = useState<Record<string, string>>(knownFollowNames);
+  const missingFollowNameIds = useMemo(
+    () => followingRailIds.filter((id) => !knownFollowNames[id]),
+    [followingRailIds, knownFollowNames],
+  );
+
+  useEffect(() => {
+    if (missingFollowNameIds.length === 0) {
+      setFollowNames(knownFollowNames);
+      return;
+    }
+    let cancelled = false;
+    void loadUserDisplayNames(db, missingFollowNameIds, knownFollowNames)
+      .then((next) => {
+        if (!cancelled) setFollowNames(next);
+      })
+      .catch(() => {
+        if (!cancelled) setFollowNames(knownFollowNames);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [missingFollowNameIds, knownFollowNames]);
+
   const visiblePosts = useMemo(
     () =>
       sharedPosts.posts.filter((post) => {
@@ -179,41 +221,52 @@ export function HomeFeed() {
     () => quests.filter((quest) => quest.status === "active").map(questToFeedItem),
     [quests],
   );
+  const showFollowingRail = followingRailIds.length > 0;
+
   return (
     <>
       <HomeHeader tab={tab} onTabChange={setTab} />
-      <main className="page-content pt-2">
-        <motion.div
-          key={tab}
-          initial={{ opacity: 0, x: 10 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.25, ease: EASE.out }}
-        >
-          {sharedPosts.error ? (
-            <p className="px-5 py-4 text-sm leading-6 text-soft dark:text-white/70">{sharedPosts.error}</p>
-          ) : null}
-          {sharedPosts.loading ? (
-            <p className="px-5 py-4 text-sm text-soft dark:text-white/55">投稿を読み込み中…</p>
-          ) : null}
-          <FeedList items={activeItems} onEndQuest={startEndFlow} />
-          {sharedCards.map((row) =>
-            "item" in row ? (
-              <FeedCard key={row.key} item={row.item} />
-            ) : (
-              <TextPostCard
-                key={row.key}
-                post={row.post}
-                avatarUrl={
-                  publicAvatars[row.post.authorId] ??
-                  (isOwnPost(row.post, user?.id ?? null, profile.name)
-                    ? resolveOwnAvatarUrl(profile)
-                    : null)
-                }
-              />
-            ),
-          )}
-        </motion.div>
-      </main>
+      <div className={showFollowingRail ? "feed-with-rail flex flex-1 items-start" : "flex flex-1"}>
+        {showFollowingRail ? (
+          <FollowingRail
+            userIds={followingRailIds}
+            names={followNames}
+            avatars={followingAvatars}
+          />
+        ) : null}
+        <main className="page-content min-w-0 flex-1 pt-2">
+          <motion.div
+            key={tab}
+            initial={{ opacity: 0, x: 10 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.25, ease: EASE.out }}
+          >
+            {sharedPosts.error ? (
+              <p className="px-5 py-4 text-sm leading-6 text-soft dark:text-white/70">{sharedPosts.error}</p>
+            ) : null}
+            {sharedPosts.loading ? (
+              <p className="px-5 py-4 text-sm text-soft dark:text-white/55">投稿を読み込み中…</p>
+            ) : null}
+            <FeedList items={activeItems} onEndQuest={startEndFlow} />
+            {sharedCards.map((row) =>
+              "item" in row ? (
+                <FeedCard key={row.key} item={row.item} />
+              ) : (
+                <TextPostCard
+                  key={row.key}
+                  post={row.post}
+                  avatarUrl={
+                    publicAvatars[row.post.authorId] ??
+                    (isOwnPost(row.post, user?.id ?? null, profile.name)
+                      ? resolveOwnAvatarUrl(profile)
+                      : null)
+                  }
+                />
+              ),
+            )}
+          </motion.div>
+        </main>
+      </div>
     </>
   );
 }
