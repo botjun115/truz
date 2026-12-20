@@ -11,9 +11,41 @@ const plexMono = IBM_Plex_Mono({
   variable: "--font-plex-mono",
 });
 
+const SITE_URL = "https://truz.dev";
+const SITE_TITLE = "TRUZ（トゥルーズ）｜挑戦を記録・共有するSNS";
+const SITE_DESCRIPTION =
+  "TRUZ SNSは、加工なしで自分の挑戦や日々の努力をSTARTからENDまで記録・共有できる新しいSNSです。";
+
 export const metadata: Metadata = {
-  title: { default: "TRUZ", template: "%s · TRUZ" },
-  description: "Effort can be proven.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: SITE_TITLE, template: "%s · TRUZ" },
+  description: SITE_DESCRIPTION,
+  applicationName: "TRUZ",
+  alternates: {
+    canonical: "https://truz.dev/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+  openGraph: {
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: "https://truz.dev/",
+    type: "website",
+    siteName: "TRUZ",
+    locale: "ja_JP",
+  },
+};
+
+const websiteJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "TRUZ",
+  alternateName: ["トゥルーズ", "TRUZ SNS", "トゥルーズ SNS"],
+  url: `${SITE_URL}/`,
+  description: SITE_DESCRIPTION,
+  inLanguage: "ja",
 };
 
 export const viewport: Viewport = {
@@ -30,6 +62,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${inter.variable} ${spaceGrotesk.variable} ${plexMono.variable}`}
     >
       <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+        />
         <Providers>{children}</Providers>
       </body>
     </html>
