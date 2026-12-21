@@ -3,10 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Heart, MessageCircle } from "lucide-react";
-import { ZoomablePhoto } from "@/components/Media/PhotoLightbox";
+import { FeedCardStack } from "@/components/Feed/FeedCardStack";
+import { PhotoLightbox, VideoLightbox, ZoomablePhoto } from "@/components/Media/PhotoLightbox";
+import { loadPostedClipObjectUrls, loadPostedClipUrls } from "@/lib/clipStorage";
 import { ROUTES } from "@/constants/routes";
 import { useAuth } from "@/context/AuthContext";
 import { usePostComments } from "@/hooks/usePostComments";
+import { buildCaptureSlots, captureSlotLabel, momentSlot } from "@/types/capture";
 import type { FeedItem } from "@/types/feed";
 import { formatDuration, formatTime, formatTimeAgo } from "@/utils/time";
 
@@ -14,6 +17,7 @@ export interface FeedCardProps {
   item: FeedItem;
   index?: number;
   footer?: React.ReactNode;
+  photoLayout?: "stack" | "grid";
 }
 
 type UnknownRecord = Record<string, unknown>;
@@ -164,9 +168,11 @@ function VideoPanel({
     </div>
   );
 }
+
 export function FeedCard({
   item,
   footer,
+  photoLayout = "stack",
 }: FeedCardProps) {
   const data = useMemo(
     () => asRecord(item),
@@ -261,6 +267,8 @@ export function FeedCard({
       "Untitled Quest",
     );
 
+  const momentPhotos = quest?.momentPhotos ?? [];
+
   const startVideoUri =
     quest?.startPhoto?.uri ||
     getVideoUri(data, [
@@ -303,6 +311,67 @@ export function FeedCard({
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentText, setCommentText] = useState("");
   const [hydratedFor, setHydratedFor] = useState<string | null>(null);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
+  const [clipPlayer, setClipPlayer] = useState<{
+    src: string;
+    poster: string;
+    alt: string;
+  } | null>(null);
+  const [localClipUris, setLocalClipUris] = useState<{
+    start: string | null;
+    end: string | null;
+  }>({ start: null, end: null });
+  const startPhotoUrl = quest?.startPhoto?.uri ?? null;
+  const remoteClipUrls = startPhotoUrl
+    ? loadPostedClipUrls(startPhotoUrl)
+    : { start: null, end: null };
+  const clipUris = {
+    start: quest?.startVideoUrl || remoteClipUrls.start || localClipUris.start,
+    end: quest?.endVideoUrl || remoteClipUrls.end || localClipUris.end,
+  };
+
+  useEffect(() => {
+    if (!startPhotoUrl) return;
+
+    const remote = loadPostedClipUrls(startPhotoUrl);
+    const startKnown = quest?.startVideoUrl || remote.start;
+    const endKnown = quest?.endVideoUrl || remote.end;
+    if (startKnown && endKnown) return;
+
+    let cancelled = false;
+    let objectUrls = { start: null as string | null, end: null as string | null };
+
+    void loadPostedClipObjectUrls(startPhotoUrl).then((urls) => {
+      if (cancelled) {
+        if (urls.start) URL.revokeObjectURL(urls.start);
+        if (urls.end) URL.revokeObjectURL(urls.end);
+        return;
+      }
+      objectUrls = urls;
+      setLocalClipUris(urls);
+    });
+
+    return () => {
+      cancelled = true;
+      if (objectUrls.start) URL.revokeObjectURL(objectUrls.start);
+      if (objectUrls.end) URL.revokeObjectURL(objectUrls.end);
+    };
+  }, [quest?.endVideoUrl, quest?.startVideoUrl, startPhotoUrl]);
+  const slots = useMemo(
+    () => buildCaptureSlots(momentPhotos.length),
+    [momentPhotos.length],
+  );
+  const previews = useMemo(() => {
+    const next: Record<string, { photoUri: string | null }> = {
+      start: { photoUri: startVideoUri },
+      end: { photoUri: endVideoUri },
+    };
+    momentPhotos.forEach((moment, index) => {
+      next[momentSlot(index + 1)] = { photoUri: moment.uri };
+    });
+    return next;
+  }, [endVideoUri, momentPhotos, startVideoUri]);
   const {
     comments,
     loading: commentsLoading,
@@ -314,6 +383,8 @@ export function FeedCard({
   useEffect(() => {
     setLiked(loadLiked(item.id));
     setHydratedFor(item.id);
+    setCurrentIndex(0);
+    setLightbox(null);
   }, [item.id]);
 
   useEffect(() => {
@@ -370,6 +441,8 @@ const toggleLike = () => {
             <img
               src={avatarUri}
               alt={`${userName} profile`}
+              loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover"
               onError={() => setAvatarFailed(true)}
             />
@@ -393,19 +466,86 @@ const toggleLike = () => {
         </p>
       </header>
 
-      <div className="grid grid-cols-2 gap-3">
-        <VideoPanel
-          uri={startVideoUri}
-          label="START"
-          elapsed={startElapsed}
-        />
+      {photoLayout === "grid" ? (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <VideoPanel
+              uri={startVideoUri}
+              label="START"
+              elapsed={startElapsed}
+            />
 
-        <VideoPanel
-          uri={endVideoUri}
-          label="END"
-          elapsed={endElapsed}
-        />
-      </div>
+            <VideoPanel
+              uri={endVideoUri}
+              label="END"
+              elapsed={endElapsed}
+            />
+          </div>
+
+          {momentPhotos.length > 0 ? (
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {momentPhotos.map((moment, index) => (
+                <div
+                  key={moment.id}
+                  className="relative aspect-[9/16] min-w-0 overflow-hidden rounded-[18px] border border-white/10 bg-[#1b1b1b]"
+                >
+                  <ZoomablePhoto
+                    src={moment.uri}
+                    alt={`MOMENT ${String(index + 1).padStart(2, "0")}`}
+                    className="absolute inset-0 h-full w-full object-cover object-center"
+                  />
+                  <div className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/75 px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] text-white">
+                    MOMENT {String(index + 1).padStart(2, "0")}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <FeedCardStack
+            slots={slots}
+            currentIndex={Math.min(currentIndex, slots.length - 1)}
+            previews={previews}
+            startElapsed={startElapsed}
+            endElapsed={endElapsed}
+            onSwipeLeft={() => {
+              setCurrentIndex((index) => (index + 1) % slots.length);
+            }}
+            onPhotoPress={(slot, photoUri) => {
+              const clipUri =
+                slot === "start" ? clipUris.start : slot === "end" ? clipUris.end : null;
+              if (clipUri) {
+                setClipPlayer({
+                  src: clipUri,
+                  poster: photoUri,
+                  alt: captureSlotLabel(slot),
+                });
+                return;
+              }
+              setLightbox({ src: photoUri, alt: captureSlotLabel(slot) });
+            }}
+          />
+
+          {lightbox ? (
+            <PhotoLightbox
+              src={lightbox.src}
+              alt={lightbox.alt}
+              onClose={() => setLightbox(null)}
+            />
+          ) : null}
+
+          {clipPlayer ? (
+            <VideoLightbox
+              src={clipPlayer.src}
+              poster={clipPlayer.poster}
+              alt={clipPlayer.alt}
+              onClose={() => setClipPlayer(null)}
+            />
+          ) : null}
+        </>
+      )}
 
       <div className="mt-4 flex items-center gap-6">
         <button

@@ -5,7 +5,7 @@
 
 const DB_NAME = "truz-videos";
 const STORE_NAME = "videos";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 

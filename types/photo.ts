@@ -1,5 +1,5 @@
 
-export type PhotoKind = "start" | "end" | "banner";
+export type PhotoKind = "start" | "end" | "banner" | "moment";
 
 export interface PhotoAsset {
   id: string;

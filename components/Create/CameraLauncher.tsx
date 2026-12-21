@@ -1,17 +1,29 @@
-
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CameraControls } from "@/components/Camera/CameraControls";
 import { CameraView } from "@/components/Camera/CameraView";
+import { CaptureCardStack } from "@/components/Camera/CaptureCardStack";
+import { useCreateQuest } from "@/context/CreateQuestContext";
+import { useQuestContext } from "@/context/QuestContext";
 import { useCamera } from "@/hooks/useCamera";
+import { recordShortClip } from "@/lib/captureLiveClip";
+import { captureJpegFromVideo } from "@/lib/capturePhoto";
+import { persistMomentPhotos } from "@/lib/momentStorage";
+import {
+  buildCaptureSlots,
+  isLiveCaptureSlot,
+  isMomentSlot,
+  momentIndex,
+  momentSlot,
+} from "@/types/capture";
 import type { CreateMode } from "@/types/create";
 import type { PhotoAsset } from "@/types/photo";
 import { generateId } from "@/utils/id";
 
 export interface CameraLauncherProps {
   kind: CreateMode;
-  onRecordedPhoto: (photo: PhotoAsset) => void;
+  onRecordedPhoto: (photo: PhotoAsset, videoUri?: string | null) => void;
   onClose: () => void;
 }
 
@@ -21,135 +33,168 @@ export function CameraLauncher({
   onClose,
 }: CameraLauncherProps) {
   const camera = useCamera();
+  const flow = useCreateQuest();
+  const { activeQuest } = useQuestContext();
   const [isCapturing, setIsCapturing] = useState(false);
   const [captureError, setCaptureError] = useState<string | null>(null);
+  const [pendingMoment, setPendingMoment] = useState(kind === "moment");
+  const momentCount =
+    kind === "start" ? 0 : flow.momentPhotos.length + (pendingMoment ? 1 : 0);
+  const slots = useMemo(() => buildCaptureSlots(momentCount), [momentCount]);
+  const [currentIndex, setCurrentIndex] = useState(() => {
+    if (kind === "moment") return flow.momentPhotos.length + 1;
+    if (kind === "end") return buildCaptureSlots(flow.momentPhotos.length).length - 1;
+    return 0;
+  });
+  const [captures, setCaptures] = useState<Record<string, { photoUri: string | null; videoUri: string | null }>>(
+    {},
+  );
 
   useEffect(() => {
     camera.start("user");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    setCaptures((current) => {
+      const next = { ...current };
+      if (kind !== "start" && flow.startClip?.photo.uri) {
+        next.start = {
+          photoUri: flow.startClip.photo.uri,
+          videoUri: flow.startClip.videoUri,
+        };
+      } else if (kind !== "start" && activeQuest?.startPhoto?.uri) {
+        next.start = { photoUri: activeQuest.startPhoto.uri, videoUri: null };
+      }
+      flow.momentPhotos.forEach((photo, index) => {
+        next[momentSlot(index + 1)] = { photoUri: photo.uri, videoUri: null };
+      });
+      return next;
+    });
+  }, [activeQuest?.startPhoto?.uri, flow.momentPhotos, flow.startClip, kind]);
+
+  const currentSlot = slots[currentIndex] ?? "start";
+  const previews = useMemo(() => {
+    const next: Record<string, { photoUri: string | null }> = {};
+    for (const slot of slots) {
+      next[slot] = { photoUri: captures[slot]?.photoUri ?? null };
+    }
+    return next;
+  }, [captures, slots]);
+
   const takePhoto = async () => {
     const video = camera.videoRef.current;
-
-    if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
+    if (!video) {
       setCaptureError("カメラの準備ができていません。");
       return;
     }
-
     if (isCapturing) return;
+    if (kind === "start" && currentSlot === "end") {
+      setCaptureError("ENDはクエスト開始後に撮影します。");
+      return;
+    }
+    if ((kind === "end" || kind === "moment") && currentSlot === "start") {
+      setCaptureError("STARTは撮影済みです。");
+      return;
+    }
+    if (kind === "moment" && currentSlot === "end") {
+      setCaptureError("ENDはSTOPから撮影します。");
+      return;
+    }
 
     setIsCapturing(true);
     setCaptureError(null);
 
     try {
-      const canvas = document.createElement("canvas");
-      const context = canvas.getContext("2d");
+      const still = await captureJpegFromVideo(video);
+      const photoUri = URL.createObjectURL(still.blob);
+      let videoUri: string | null = null;
 
-      if (!context) {
-        throw new Error("写真を撮影できませんでした。");
+      const liveStream =
+        camera.stream ??
+        (video.srcObject instanceof MediaStream ? video.srcObject : null);
+      if (isLiveCaptureSlot(currentSlot) && liveStream) {
+        const clip = await recordShortClip(liveStream);
+        videoUri = URL.createObjectURL(clip);
       }
 
-      const sourceWidth = video.videoWidth;
-      const sourceHeight = video.videoHeight;
-      const portraitUi = window.innerHeight >= window.innerWidth;
-      const previewAspect = 9 / 15;
-      const sourceAspect = sourceWidth / sourceHeight;
-
-      if (portraitUi && sourceAspect > previewAspect) {
-        const cropWidth = Math.round(sourceHeight * previewAspect);
-        const cropX = Math.round((sourceWidth - cropWidth) / 2);
-        canvas.width = cropWidth;
-        canvas.height = sourceHeight;
-        context.drawImage(
-          video,
-          cropX,
-          0,
-          cropWidth,
-          sourceHeight,
-          0,
-          0,
-          cropWidth,
-          sourceHeight,
-        );
-      } else if (portraitUi && sourceAspect < previewAspect) {
-        const cropHeight = Math.round(sourceWidth / previewAspect);
-        const cropY = Math.round((sourceHeight - cropHeight) / 2);
-        canvas.width = sourceWidth;
-        canvas.height = cropHeight;
-        context.drawImage(
-          video,
-          0,
-          cropY,
-          sourceWidth,
-          cropHeight,
-          0,
-          0,
-          sourceWidth,
-          cropHeight,
-        );
-      } else {
-        canvas.width = sourceWidth;
-        canvas.height = sourceHeight;
-        context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      }
-
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob(
-          (result) => {
-            if (result) {
-              resolve(result);
-            } else {
-              reject(new Error("写真の生成に失敗しました。"));
-            }
-          },
-          "image/jpeg",
-          0.9,
-        );
-      });
+      setCaptures((current) => ({
+        ...current,
+        [currentSlot]: { photoUri, videoUri },
+      }));
 
       const photo: PhotoAsset = {
         id: generateId("photo"),
-        kind,
-        uri: URL.createObjectURL(blob),
-        width: canvas.width,
-        height: canvas.height,
+        kind: currentSlot === "end" ? "end" : currentSlot === "start" ? "start" : "moment",
+        uri: photoUri,
+        width: still.width,
+        height: still.height,
         createdAt: Date.now(),
       };
 
-      camera.stop();
-      onRecordedPhoto(photo);
+      if (isMomentSlot(currentSlot)) {
+        const index = momentIndex(currentSlot);
+        if (index) {
+          const nextMoments = [...flow.momentPhotos];
+          nextMoments[index - 1] = photo;
+          const savedMoments = nextMoments.filter(Boolean);
+          flow.setMomentPhotos(savedMoments);
+          setPendingMoment(false);
+          const questId = flow.endingQuestId ?? activeQuest?.id;
+          if (questId) {
+            void persistMomentPhotos(questId, savedMoments);
+          }
+        }
+      }
+
+      if (kind === "start" && currentSlot === "start") {
+        camera.stop();
+        onRecordedPhoto(photo, videoUri);
+        return;
+      }
+
+      if (kind === "end" && currentSlot === "end") {
+        camera.stop();
+        onRecordedPhoto(photo, videoUri);
+        return;
+      }
+
+      setIsCapturing(false);
     } catch (error) {
       console.error("[TRUZ] photo capture failed:", error);
-
       setCaptureError(
-        error instanceof Error
-          ? error.message
-          : "写真の撮影に失敗しました。",
+        error instanceof Error ? error.message : "写真の撮影に失敗しました。",
       );
       setIsCapturing(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex h-[100dvh] max-w-md items-center justify-center bg-black">
+    <div className="fixed inset-0 z-50 mx-auto h-[100dvh] max-w-md bg-black text-white">
       <CameraView
         videoRef={camera.videoRef}
         status={camera.status}
         error={camera.error}
       >
         {captureError ? (
-          <div className="absolute left-4 right-4 top-20 rounded-lg bg-black/70 p-3 text-center text-sm text-white">
+          <div className="absolute left-4 right-4 top-20 rounded-lg border border-white/20 bg-black/80 p-3 text-center text-sm text-white">
             {captureError}
           </div>
         ) : null}
+        <CaptureCardStack
+          slots={slots}
+          currentIndex={Math.min(currentIndex, slots.length - 1)}
+          previews={previews}
+          onSwipeLeft={() => {
+            setCurrentIndex((index) => Math.min(index + 1, slots.length - 1));
+          }}
+        />
       </CameraView>
 
       <CameraControls
         canRecord={camera.status === "live"}
         isRecording={isCapturing}
         onRecord={takePhoto}
-        onFlip={camera.flip}
         onClose={onClose}
       />
     </div>

@@ -10,10 +10,6 @@ export interface CameraViewProps {
   children?: React.ReactNode;
 }
 
-/**
- * 9:15の縦長プレビュー。映像は枠いっぱいに object-cover で表示する。
- * フロントとバックで同じ倍率にする。
- */
 export function CameraView({
   videoRef,
   status,
@@ -21,13 +17,7 @@ export function CameraView({
   children,
 }: CameraViewProps) {
   return (
-    <div
-      className="relative max-h-[100dvh] overflow-hidden bg-black"
-      style={{
-        aspectRatio: "9 / 15",
-        width: "min(100%, calc(100dvh * 9 / 15))",
-      }}
-    >
+    <div className="relative h-[100dvh] w-full overflow-hidden bg-black">
       <video
         ref={videoRef}
         autoPlay

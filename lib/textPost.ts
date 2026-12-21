@@ -18,6 +18,9 @@ export interface TextPost {
   photoUrl: string | null;
   startPhotoUrl: string | null;
   endPhotoUrl: string | null;
+  startVideoUrl: string | null;
+  endVideoUrl: string | null;
+  momentPhotoUrls: string[];
   durationMs: number | null;
   createdAt: Date | null;
 }
@@ -35,6 +38,14 @@ function readPhotoUrl(value: unknown): string | null {
   const photoUrl = value.trim();
   if (!photoUrl.startsWith("https://") || photoUrl.length > 2048) return null;
   return photoUrl;
+}
+
+function readMomentPhotoUrls(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => readPhotoUrl(item))
+    .filter((item): item is string => item !== null)
+    .slice(0, 9);
 }
 
 function readDurationMs(value: unknown): number | null {
@@ -65,6 +76,9 @@ export function readTextPost(id: string, data: Record<string, unknown>): TextPos
     photoUrl: readPhotoUrl(data.photoUrl),
     startPhotoUrl: readPhotoUrl(data.startPhotoUrl),
     endPhotoUrl: readPhotoUrl(data.endPhotoUrl),
+    startVideoUrl: readPhotoUrl(data.startVideoUrl),
+    endVideoUrl: readPhotoUrl(data.endVideoUrl),
+    momentPhotoUrls: readMomentPhotoUrls(data.momentPhotoUrls),
     durationMs: readDurationMs(data.durationMs),
     createdAt,
   };
@@ -79,8 +93,18 @@ export async function saveQuestFeedPost(
     startPhotoUrl: string;
     endPhotoUrl: string;
     durationMs: number;
+    momentPhotoUrls?: string[];
+    startVideoUrl?: string | null;
+    endVideoUrl?: string | null;
   },
 ): Promise<void> {
+  const momentPhotoUrls = (input.momentPhotoUrls ?? [])
+    .map((url) => url.trim())
+    .filter((url) => url.startsWith("https://") && url.length <= 2048)
+    .slice(0, 9);
+  const startVideoUrl = readPhotoUrl(input.startVideoUrl);
+  const endVideoUrl = readPhotoUrl(input.endVideoUrl);
+
   await addDoc(textPostsCollection(db), {
     authorId: input.authorId,
     authorName: input.authorName,
@@ -88,6 +112,9 @@ export async function saveQuestFeedPost(
     startPhotoUrl: input.startPhotoUrl,
     endPhotoUrl: input.endPhotoUrl,
     durationMs: input.durationMs,
+    ...(momentPhotoUrls.length > 0 ? { momentPhotoUrls } : {}),
+    ...(startVideoUrl ? { startVideoUrl } : {}),
+    ...(endVideoUrl ? { endVideoUrl } : {}),
     createdAt: serverTimestamp(),
   });
 }

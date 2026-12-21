@@ -15,6 +15,7 @@ import { useUserProfile } from "@/hooks/useUserProfile";
 import { db } from "@/lib/firebase/firebase";
 import { canViewAuthorPosts, loadUserPrivacy } from "@/lib/privacy";
 import { resolveOwnAvatarUrl } from "@/lib/publicAvatar";
+import { loadPostedMomentUrls, momentPhotosFromUrls } from "@/lib/momentStorage";
 import { isQuestFeedPost, type TextPost } from "@/lib/textPost";
 import type { FeedItem } from "@/types/feed";
 import type { PhotoAsset } from "@/types/photo";
@@ -45,6 +46,14 @@ function questFeedItem(post: TextPost, avatarUrl: string | null): FeedItem | nul
       status: "completed",
       startPhoto: photo(post.startPhotoUrl, "start", startTimestamp),
       endPhoto: photo(post.endPhotoUrl, "end", createdAt),
+      momentPhotos: momentPhotosFromUrls(
+        post.momentPhotoUrls.length > 0
+          ? post.momentPhotoUrls
+          : loadPostedMomentUrls(post.startPhotoUrl),
+        post.id,
+      ),
+      startVideoUrl: post.startVideoUrl,
+      endVideoUrl: post.endVideoUrl,
       startTimestamp,
       endTimestamp: createdAt,
       durationMs: post.durationMs,
@@ -145,7 +154,7 @@ export function PostScreen({ postId }: { postId: string }) {
             This account is private. Follow to see their posts.
           </p>
         ) : null}
-        {feedItem ? <FeedCard item={feedItem} /> : null}
+        {feedItem ? <FeedCard item={feedItem} photoLayout="grid" /> : null}
         {post && canView && !feedItem ? (
           <TextPostCard post={post} avatarUrl={avatarUrl} />
         ) : null}

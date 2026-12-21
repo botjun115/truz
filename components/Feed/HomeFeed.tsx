@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { FeedCard } from "@/components/Cards/FeedCard";
 import { FeedList } from "@/components/Feed/FeedList";
-import { FollowingRail } from "@/components/Feed/FollowingRail";
 import { TextPostCard } from "@/components/Feed/TextPostCard";
 import { HomeHeader } from "@/components/Header/HomeHeader";
 import { EASE } from "@/constants/animation";
@@ -27,7 +26,9 @@ import {
   resolveOwnAvatarUrl,
   saveUserAvatar,
 } from "@/lib/publicAvatar";
+import { loadPostedMomentUrls, momentPhotosFromUrls } from "@/lib/momentStorage";
 import { questToFeedItem } from "@/lib/questToFeedItem";
+import { MAX_MOMENT_CARDS } from "@/types/capture";
 import { isQuestFeedPost, type TextPost } from "@/lib/textPost";
 import { normalizeProfileName } from "@/lib/uniqueName";
 import type { FeedItem, FeedTab } from "@/types/feed";
@@ -59,6 +60,14 @@ function questFeedItem(post: TextPost, avatarUrl: string | null): FeedItem | nul
       status: "completed",
       startPhoto: photo(post.startPhotoUrl, "start", startTimestamp),
       endPhoto: photo(post.endPhotoUrl, "end", createdAt),
+      momentPhotos: momentPhotosFromUrls(
+        post.momentPhotoUrls.length > 0
+          ? post.momentPhotoUrls
+          : loadPostedMomentUrls(post.startPhotoUrl),
+        post.id,
+      ),
+      startVideoUrl: post.startVideoUrl,
+      endVideoUrl: post.endVideoUrl,
       startTimestamp,
       endTimestamp: createdAt,
       durationMs: post.durationMs,
@@ -101,7 +110,7 @@ export function HomeFeed() {
   const { quests } = useQuestContext();
   const { user } = useAuth();
   const { profile, hydrated, update } = useUserProfile();
-  const { startEndFlow } = useCreateQuest();
+  const { startEndFlow, startMomentFlow, momentPhotos } = useCreateQuest();
   const sharedPosts = useFeedPosts();
   const [avatarEpoch, setAvatarEpoch] = useState(0);
 
@@ -217,22 +226,27 @@ export function HomeFeed() {
     void saveUserPrivacy(db, user.id, profile.isPrivate).catch(() => undefined);
   }, [hydrated, user, profile.isPrivate]);
   const activeItems = useMemo(
-    () => quests.filter((quest) => quest.status === "active").map(questToFeedItem),
-    [quests],
+    () =>
+      quests
+        .filter((quest) => quest.status === "active")
+        .map((quest) =>
+          questToFeedItem({
+            ...quest,
+            momentPhotos,
+          }),
+        ),
+    [momentPhotos, quests],
   );
-  const showFollowingRail = followingRailIds.length > 0;
-
   return (
     <>
-      <HomeHeader tab={tab} onTabChange={setTab} />
-      <div className={showFollowingRail ? "feed-with-rail flex flex-1 items-start" : "flex flex-1"}>
-        {showFollowingRail ? (
-          <FollowingRail
-            userIds={followingRailIds}
-            names={followNames}
-            avatars={followingAvatars}
-          />
-        ) : null}
+      <HomeHeader
+        tab={tab}
+        onTabChange={setTab}
+        followingUserIds={followingRailIds}
+        followingNames={followNames}
+        followingAvatars={followingAvatars}
+      />
+      <div className="flex flex-1">
         <main className="page-content min-w-0 flex-1 pt-2">
           <motion.div
             key={tab}
@@ -246,7 +260,12 @@ export function HomeFeed() {
             {sharedPosts.loading ? (
               <p className="px-5 py-4 text-sm text-soft dark:text-white/55">投稿を読み込み中…</p>
             ) : null}
-            <FeedList items={activeItems} onEndQuest={startEndFlow} />
+            <FeedList
+              items={activeItems}
+              onEndQuest={startEndFlow}
+              onAddMoment={startMomentFlow}
+              canAddMoment={momentPhotos.length < MAX_MOMENT_CARDS}
+            />
             {sharedCards.map((row) =>
               "item" in row ? (
                 <FeedCard key={row.key} item={row.item} />

@@ -101,6 +101,7 @@ export async function uploadQuestPhoto(input: {
   file: Blob;
   contentType: string;
   idToken: string;
+  kind?: "photo" | "video";
 }): Promise<UploadedQuestPhoto> {
   let response: Response;
   try {
@@ -111,7 +112,7 @@ export async function uploadQuestPhoto(input: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        kind: "photo",
+        kind: input.kind ?? "photo",
         contentType: input.contentType,
         size: input.file.size,
       }),

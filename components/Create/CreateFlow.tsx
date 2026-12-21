@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FirebaseError } from "firebase/app";
 import { QuestBottomSheet } from "@/components/Create/QuestBottomSheet";
@@ -22,8 +22,32 @@ import {
   TEXT_POST_MAX_LENGTH,
   saveQuestFeedPost,
 } from "@/lib/textPost";
+import {
+  deleteQuestMomentBlobs,
+  loadQuestMomentPhotos,
+  momentPhotosFromUrls,
+  savePostedMomentUrls,
+} from "@/lib/momentStorage";
+import { savePostedClipBlobs, savePostedClipUrls } from "@/lib/clipStorage";
+import { deleteVideoBlob, getVideoBlob, saveVideoBlob } from "@/lib/videoStorage";
 import { generateId } from "@/utils/id";
 import type { PhotoAsset } from "@/types/photo";
+
+function startClipStorageKey(questId: string): string {
+  return `start-clip:${questId}`;
+}
+
+async function readVideoBlob(videoUri: string | null): Promise<Blob | null> {
+  if (!videoUri) return null;
+  try {
+    const response = await fetch(videoUri);
+    const blob = await response.blob();
+    return blob.size > 0 ? blob : null;
+  } catch (error) {
+    console.error("[TRUZ] start clip read failed:", error);
+    return null;
+  }
+}
 
 export function CreateFlow() {
   const router = useRouter();
@@ -39,10 +63,44 @@ export function CreateFlow() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadedEndUrl, setUploadedEndUrl] = useState<string | null>(null);
 
-  const handleCaptured = (photo: PhotoAsset) => {
+  useEffect(() => {
+    const questId = activeQuest?.id;
+    const startPhoto = activeQuest?.startPhoto;
+    if (!questId || !startPhoto || flow.startClip?.videoUri) return;
+
+    let cancelled = false;
+    void getVideoBlob(startClipStorageKey(questId)).then((blob) => {
+      if (cancelled || !blob) return;
+      flow.restoreStartClip({
+        photo: startPhoto,
+        videoUri: URL.createObjectURL(blob),
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeQuest, flow.startClip?.videoUri, flow.restoreStartClip]);
+
+  useEffect(() => {
+    const questId = activeQuest?.id;
+    if (!questId || flow.momentPhotos.length > 0) return;
+
+    let cancelled = false;
+    void loadQuestMomentPhotos(questId).then((photos) => {
+      if (cancelled || photos.length === 0) return;
+      flow.restoreMomentPhotos(photos);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeQuest?.id, flow.momentPhotos.length, flow.restoreMomentPhotos]);
+
+  const handleCaptured = (photo: PhotoAsset, videoUri?: string | null) => {
     setUploadedEndUrl(null);
     setUploadError(null);
-    flow.completePhoto(photo);
+    flow.completePhoto(photo, videoUri ?? null);
   };
 
   const uploadAndGetPhotoAsset = async (photo: PhotoAsset): Promise<PhotoAsset> => {
@@ -78,6 +136,25 @@ export function CreateFlow() {
     return { ...photo, uri: uploaded.publicUrl };
   };
 
+  const uploadClipBlob = async (blob: Blob): Promise<string | null> => {
+    const currentUser = auth.currentUser;
+    if (!currentUser || !user) return null;
+    try {
+      const idToken = await currentUser.getIdToken();
+      const contentType = (blob.type || "video/webm").split(";", 1)[0] || "video/webm";
+      const uploaded = await uploadQuestPhoto({
+        file: blob,
+        contentType,
+        idToken,
+        kind: "video",
+      });
+      return uploaded.publicUrl;
+    } catch (error) {
+      console.error("[TRUZ] clip upload failed:", error);
+      return null;
+    }
+  };
+
   const handlePost = async () => {
     if (!flow.recordedPhoto) return;
 
@@ -95,12 +172,20 @@ export function CreateFlow() {
       if (flow.mode === "start") {
         const questId = generateId("quest");
         const uploaded = await uploadAndGetPhotoAsset(photo);
+        const startClipBlob = await readVideoBlob(flow.recordedVideoUri);
+        if (startClipBlob) {
+          try {
+            await saveVideoBlob(startClipStorageKey(questId), startClipBlob);
+          } catch (error) {
+            console.error("[TRUZ] start clip save failed:", error);
+          }
+        }
         publishStartQuest({
           questId,
           questName: postedQuestName,
           startPhoto: uploaded,
         });
-        flow.reset();
+        flow.finishStart();
         router.push("/");
         return;
       }
@@ -130,6 +215,36 @@ export function CreateFlow() {
         throw new Error("ログインしていないため写真を保存できません。");
       }
 
+      const momentPhotoUrls: string[] = [];
+      for (const moment of flow.momentPhotos) {
+        const uploadedMoment = moment.uri.startsWith("https://")
+          ? moment
+          : await uploadAndGetPhotoAsset(moment);
+        momentPhotoUrls.push(uploadedMoment.uri);
+      }
+      if (momentPhotoUrls.length > 0) {
+        savePostedMomentUrls(startPhotoUrl, momentPhotoUrls);
+      }
+
+      const startClipBlob =
+        (await getVideoBlob(startClipStorageKey(flow.endingQuestId))) ??
+        (await readVideoBlob(flow.startClip?.videoUri ?? null));
+      const endClipBlob = await readVideoBlob(flow.recordedVideoUri);
+      const startVideoUrl = startClipBlob ? await uploadClipBlob(startClipBlob) : null;
+      const endVideoUrl = endClipBlob ? await uploadClipBlob(endClipBlob) : null;
+      try {
+        await savePostedClipBlobs(startPhotoUrl, {
+          start: startClipBlob,
+          end: endClipBlob,
+        });
+      } catch (error) {
+        console.error("[TRUZ] posted clip save failed:", error);
+      }
+      savePostedClipUrls(startPhotoUrl, {
+        start: startVideoUrl,
+        end: endVideoUrl,
+      });
+
       try {
         await saveQuestFeedPost(db, {
           authorId: user.id,
@@ -138,21 +253,47 @@ export function CreateFlow() {
           startPhotoUrl,
           endPhotoUrl: endUrl,
           durationMs,
+          momentPhotoUrls,
+          startVideoUrl,
+          endVideoUrl,
         });
       } catch (error) {
         const code = error instanceof FirebaseError ? error.code : "unknown";
-        console.error("[TRUZ] quest firestore save failed:", { code, error });
-        throw new Error(
-          code === "permission-denied"
-            ? "END投稿を保存できません (permission-denied)。ログイン済みの本人による作成がルールで許可されていません。"
-            : `END投稿を保存できません (${code})`,
-        );
+        if (code === "permission-denied" && (momentPhotoUrls.length > 0 || startVideoUrl || endVideoUrl)) {
+          try {
+            await saveQuestFeedPost(db, {
+              authorId: user.id,
+              authorName,
+              text: postedQuestName,
+              startPhotoUrl,
+              endPhotoUrl: endUrl,
+              durationMs,
+            });
+          } catch (retryError) {
+            const retryCode = retryError instanceof FirebaseError ? retryError.code : "unknown";
+            console.error("[TRUZ] quest firestore save failed:", { code: retryCode, error: retryError });
+            throw new Error(
+              retryCode === "permission-denied"
+                ? "END投稿を保存できません (permission-denied)。ログイン済みの本人による作成がルールで許可されていません。"
+                : `END投稿を保存できません (${retryCode})`,
+            );
+          }
+        } else {
+          console.error("[TRUZ] quest firestore save failed:", { code, error });
+          throw new Error(
+            code === "permission-denied"
+              ? "END投稿を保存できません (permission-denied)。ログイン済みの本人による作成がルールで許可されていません。"
+              : `END投稿を保存できません (${code})`,
+          );
+        }
       }
 
       completeEndQuest({
         questId: flow.endingQuestId,
         endPhoto: { ...photo, uri: endUrl },
       });
+      void deleteVideoBlob(startClipStorageKey(flow.endingQuestId));
+      void deleteQuestMomentBlobs(flow.endingQuestId);
       setUploadedEndUrl(null);
       flow.reset();
       setSharedQuestName(postedQuestName);
@@ -192,7 +333,7 @@ export function CreateFlow() {
         <CameraLauncher
           kind={flow.mode}
           onRecordedPhoto={handleCaptured}
-          onClose={flow.close}
+          onClose={flow.closeCapture}
         />
       ) : null}
 
@@ -205,7 +346,10 @@ export function CreateFlow() {
                 ? activeQuest.startPhoto
                 : flow.recordedPhoto
             }
+            videoUri={flow.mode === "start" ? flow.recordedVideoUri : flow.startClip?.videoUri ?? null}
             endPhoto={flow.mode === "end" ? flow.recordedPhoto : null}
+            endVideoUri={flow.mode === "end" ? flow.recordedVideoUri : null}
+            momentPhotos={flow.mode === "end" ? flow.momentPhotos : []}
             durationMs={
               flow.mode === "end" && activeQuest
                 ? Math.max(0, flow.recordedPhoto.createdAt - activeQuest.startTimestamp)
