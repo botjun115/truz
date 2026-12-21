@@ -31,8 +31,9 @@ const PORTRAIT_CAPTURE_ASPECT = 9 / 15;
 const MAX_CARD_WIDTH = 172;
 const STACK_OFFSET_X = 14;
 const STACK_GAP = 12;
-const SCALE_STEP = 0.05;
-const MIN_SCALE = 0.82;
+const REAR_SCALE = 0.95;
+const OFFSET_STEP_SHRINK = 3;
+const MIN_OFFSET_STEP = 4;
 
 function cardSizeForRow(rowWidth: number): { width: number; height: number } {
   const width =
@@ -99,14 +100,38 @@ function elapsedFor(
 }
 
 function rearScale(depth: number): number {
-  if (depth <= 0) return 1;
-  return Math.max(MIN_SCALE, 1 - depth * SCALE_STEP);
+  return depth <= 0 ? 1 : REAR_SCALE;
 }
 
-function stackVisualRight(depth: number, offsetX: number, cardWidth: number): number {
+function stackOffsetAt(depth: number, baseOffset: number): number {
+  if (depth <= 0 || baseOffset <= 0) return 0;
+  let x = 0;
+  for (let step = 1; step <= depth; step += 1) {
+    x += Math.max(MIN_OFFSET_STEP, baseOffset - (step - 1) * OFFSET_STEP_SHRINK);
+  }
+  return x;
+}
+
+function stackVisualRight(depth: number, baseOffset: number, cardWidth: number): number {
   const scale = rearScale(depth);
   const inset = (cardWidth * (1 - scale)) / 2;
-  return depth * offsetX + cardWidth - inset;
+  return stackOffsetAt(depth, baseOffset) + cardWidth - inset;
+}
+
+function fittedBaseOffset(
+  rearCount: number,
+  availableStackWidth: number,
+  cardWidth: number,
+): number {
+  if (rearCount === 0) return 0;
+  let baseOffset = STACK_OFFSET_X;
+  while (
+    baseOffset > 1 &&
+    stackVisualRight(rearCount, baseOffset, cardWidth) > availableStackWidth
+  ) {
+    baseOffset -= 1;
+  }
+  return baseOffset;
 }
 
 export function FeedCardStack({
@@ -139,16 +164,15 @@ export function FeedCardStack({
   const rearCount = Math.max(0, orderedStack.length - 1);
   const { width: cardWidth, height: cardHeight } = cardSizeForRow(rowWidth);
   const availableStackWidth =
-    rowWidth === 0 ? cardWidth + rearCount * STACK_OFFSET_X : rowWidth - STACK_GAP - cardWidth;
-  const lastInset = (cardWidth * (1 - rearScale(rearCount))) / 2;
-  const fittedOffset =
-    rearCount === 0 || rowWidth === 0
-      ? STACK_OFFSET_X
-      : Math.floor((availableStackWidth - cardWidth + lastInset) / rearCount);
+    rowWidth === 0
+      ? stackVisualRight(rearCount, STACK_OFFSET_X, cardWidth)
+      : rowWidth - STACK_GAP - cardWidth;
   const stackOffsetX =
     rearCount === 0
       ? 0
-      : Math.min(STACK_OFFSET_X, Math.max(1, fittedOffset));
+      : rowWidth === 0
+        ? STACK_OFFSET_X
+        : fittedBaseOffset(rearCount, availableStackWidth, cardWidth);
   const stackWidth = Math.max(
     cardWidth,
     ...orderedStack.map((_, depth) => stackVisualRight(depth, stackOffsetX, cardWidth)),
@@ -299,7 +323,7 @@ export function FeedCardStack({
                     initial={false}
                     style={{ transformOrigin: "center center" }}
                     animate={{
-                      x: depth * stackOffsetX,
+                      x: stackOffsetAt(depth, stackOffsetX),
                       y: 0,
                       scale: rearScale(depth),
                       zIndex: 12 - depth,
