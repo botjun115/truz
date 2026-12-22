@@ -10,10 +10,12 @@ import { auth, db } from "@/lib/firebase/firebase";
 import { imageFileToResizedDataUrl } from "@/lib/imageFile";
 import { publishProfileAvatar, saveUserAvatar } from "@/lib/publicAvatar";
 import {
-  isFeedNameTaken,
-  isNameTakenInPosts,
-  isReservedNameTaken,
-  reserveProfileName,
+  NAME_CHECK_FAILED_MESSAGE,
+  NAME_TAKEN_MESSAGE,
+  NAME_UNUSABLE_MESSAGE,
+  claimProfileName,
+  isProfileNameTaken,
+  isUsableProfileName,
 } from "@/lib/uniqueName";
 import type { UserProfile } from "@/types/profile";
 
@@ -89,20 +91,21 @@ export function OnboardingScreen({
       setError("名前を入力してください。");
       return;
     }
+    if (!isUsableProfileName(trimmedName)) {
+      setError(NAME_UNUSABLE_MESSAGE);
+      return;
+    }
     setCheckingName(true);
     setError(null);
     try {
-      const takenInFeed =
-        isNameTakenInPosts(trimmedName, posts, user?.id ?? null) ||
-        (await isFeedNameTaken(db, trimmedName, user?.id ?? null)) ||
-        (await isReservedNameTaken(db, trimmedName, user?.id ?? null));
-      if (takenInFeed) {
-        setError("この名前はすでに使われています。");
+      const taken = await isProfileNameTaken(db, trimmedName, user?.id ?? null, posts);
+      if (taken) {
+        setError(NAME_TAKEN_MESSAGE);
         return;
       }
       setStep("icon");
     } catch {
-      setError("名前を確認できませんでした。もう一度お試しください。");
+      setError(NAME_CHECK_FAILED_MESSAGE);
     } finally {
       setCheckingName(false);
     }
@@ -127,15 +130,14 @@ export function OnboardingScreen({
     setError(null);
     try {
       if (user) {
-        const taken =
-          isNameTakenInPosts(trimmedName, posts, user.id) ||
-          (await isFeedNameTaken(db, trimmedName, user.id)) ||
-          (await isReservedNameTaken(db, trimmedName, user.id));
-        if (taken) {
-          setStep("name");
-          throw new Error("この名前はすでに使われています。");
+        try {
+          await claimProfileName(db, trimmedName, user.id, posts);
+        } catch (claimError) {
+          if (claimError instanceof Error && claimError.message === NAME_TAKEN_MESSAGE) {
+            setStep("name");
+          }
+          throw claimError;
         }
-        await reserveProfileName(db, trimmedName, user.id);
       }
       setSaved(true);
       setStep("welcome");

@@ -16,6 +16,51 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(uid)).data.get("isPrivate", false) == true;
     }
 
+    function isR2Url(url) {
+      return url is string
+        && url.size() > 0
+        && url.size() <= 2048
+        && url.matches("^https://pub-fe540460f66949e39ed706f73b6a2af5\\.r2\\.dev/.*");
+    }
+
+    function validMomentPhotoUrls(urls) {
+      return urls is list
+        && urls.size() > 0
+        && urls.size() <= 9
+        && isR2Url(urls[0])
+        && (urls.size() < 2 || isR2Url(urls[1]))
+        && (urls.size() < 3 || isR2Url(urls[2]))
+        && (urls.size() < 4 || isR2Url(urls[3]))
+        && (urls.size() < 5 || isR2Url(urls[4]))
+        && (urls.size() < 6 || isR2Url(urls[5]))
+        && (urls.size() < 7 || isR2Url(urls[6]))
+        && (urls.size() < 8 || isR2Url(urls[7]))
+        && (urls.size() < 9 || isR2Url(urls[8]));
+    }
+
+    function normalizedAuthorName(name) {
+      return name.trim().lower();
+    }
+
+    function ownsAuthorName(name) {
+      return name is string
+        && name.trim().size() > 0
+        && name.trim().size() <= 30
+        && exists(/databases/$(database)/documents/usernames/$(normalizedAuthorName(name)))
+        && get(/databases/$(database)/documents/usernames/$(normalizedAuthorName(name))).data.uid == request.auth.uid;
+    }
+
+    function validQuestMedia(data) {
+      return isR2Url(data.startPhotoUrl)
+        && isR2Url(data.endPhotoUrl)
+        && data.durationMs is int
+        && data.durationMs >= 0
+        && data.durationMs <= 315360000000
+        && (!("momentPhotoUrls" in data) || validMomentPhotoUrls(data.momentPhotoUrls))
+        && (!("startVideoUrl" in data) || isR2Url(data.startVideoUrl))
+        && (!("endVideoUrl" in data) || isR2Url(data.endVideoUrl));
+    }
+
     match /users/{userId} {
       allow read: if signedIn();
 
@@ -52,7 +97,11 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 30;
+        && request.resource.data.name.size() <= 30
+        && nameKey == request.resource.data.name.trim().lower()
+        && !nameKey.matches(".*[/].*")
+        && nameKey != "."
+        && nameKey != "..";
 
       allow update, delete: if false;
     }
@@ -125,6 +174,7 @@ service cloud.firestore {
         && request.resource.data.authorName is string
         && request.resource.data.authorName.size() > 0
         && request.resource.data.authorName.size() <= 40
+        && ownsAuthorName(request.resource.data.authorName)
         && request.resource.data.text is string
         && request.resource.data.text.matches(".*\\S.*")
         && request.resource.data.text.size() <= 500
@@ -161,27 +211,56 @@ service cloud.firestore {
               "createdAt",
               "startPhotoUrl",
               "endPhotoUrl",
+              "durationMs",
+              "momentPhotoUrls",
+              "startVideoUrl",
+              "endVideoUrl"
+            ])
+            && request.resource.data.keys().hasAll([
+              "authorId",
+              "authorName",
+              "text",
+              "createdAt",
+              "startPhotoUrl",
+              "endPhotoUrl",
               "durationMs"
             ])
-            && request.resource.data.startPhotoUrl is string
-            && request.resource.data.startPhotoUrl.size() > 0
-            && request.resource.data.startPhotoUrl.size() <= 2048
-            && request.resource.data.startPhotoUrl.matches(
-              "^https://pub-fe540460f66949e39ed706f73b6a2af5\\.r2\\.dev/.*"
-            )
-            && request.resource.data.endPhotoUrl is string
-            && request.resource.data.endPhotoUrl.size() > 0
-            && request.resource.data.endPhotoUrl.size() <= 2048
-            && request.resource.data.endPhotoUrl.matches(
-              "^https://pub-fe540460f66949e39ed706f73b6a2af5\\.r2\\.dev/.*"
-            )
-            && request.resource.data.durationMs is int
-            && request.resource.data.durationMs >= 0
-            && request.resource.data.durationMs <= 315360000000
+            && validQuestMedia(request.resource.data)
           )
         );
 
-      allow update, delete: if false;
+      allow update: if signedIn()
+        && resource.data.authorId == request.auth.uid
+        && resource.data.keys().hasAll([
+          "startPhotoUrl",
+          "endPhotoUrl",
+          "durationMs"
+        ])
+        && request.resource.data.authorId == resource.data.authorId
+        && request.resource.data.authorName == resource.data.authorName
+        && request.resource.data.text == resource.data.text
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.startPhotoUrl == resource.data.startPhotoUrl
+        && request.resource.data.endPhotoUrl == resource.data.endPhotoUrl
+        && request.resource.data.durationMs == resource.data.durationMs
+        && request.resource.data.diff(resource.data).removedKeys().size() == 0
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(["momentPhotoUrls", "startVideoUrl", "endVideoUrl"])
+        && validQuestMedia(request.resource.data)
+        && (
+          !("momentPhotoUrls" in resource.data)
+          || request.resource.data.momentPhotoUrls == resource.data.momentPhotoUrls
+        )
+        && (
+          !("startVideoUrl" in resource.data)
+          || request.resource.data.startVideoUrl == resource.data.startVideoUrl
+        )
+        && (
+          !("endVideoUrl" in resource.data)
+          || request.resource.data.endVideoUrl == resource.data.endVideoUrl
+        );
+
+      allow delete: if false;
     }
 
     match /feed/{postId}/comments/{commentId} {
@@ -198,6 +277,7 @@ service cloud.firestore {
         && request.resource.data.authorName is string
         && request.resource.data.authorName.size() > 0
         && request.resource.data.authorName.size() <= 40
+        && ownsAuthorName(request.resource.data.authorName)
         && request.resource.data.text is string
         && request.resource.data.text.matches(".*\\S.*")
         && request.resource.data.text.size() <= 500

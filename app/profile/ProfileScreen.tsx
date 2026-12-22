@@ -20,7 +20,6 @@ import { db } from "@/lib/firebase/firebase";
 import { canViewAuthorPosts, loadUserPrivacy } from "@/lib/privacy";
 import { resolveOwnAvatarUrl } from "@/lib/publicAvatar";
 import { isQuestFeedPost } from "@/lib/textPost";
-import { normalizeProfileName } from "@/lib/uniqueName";
 import type { ProfileGridItem } from "@/components/Profile/ProfilePostGrid";
 import type { UserProfile } from "@/types/profile";
 
@@ -93,11 +92,7 @@ export function ProfileScreen({ userId }: { userId?: string }) {
       bio: "",
       avatarDataUrl:
         publicAvatars[userId] ??
-        (user?.id === userId ||
-        (normalizeProfileName(namedPost?.authorName ?? "") === normalizeProfileName(profile.name) &&
-          normalizeProfileName(profile.name) !== "you")
-          ? resolveOwnAvatarUrl(profile)
-          : null),
+        (user?.id === userId ? resolveOwnAvatarUrl(profile) : null),
       coverDataUrl: null,
     };
   }, [isOwnProfile, userId, profile, myPostsFromFeed, publicAvatars, user?.id]);

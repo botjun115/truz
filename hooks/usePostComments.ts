@@ -15,6 +15,7 @@ import { COLLECTIONS } from "@/lib/firebase/collections";
 import { db } from "@/lib/firebase/firebase";
 import { AUTHOR_NAME_MAX_LENGTH } from "@/lib/textPost";
 import { loadProfile } from "@/lib/profileStorage";
+import { claimProfileName } from "@/lib/uniqueName";
 
 export interface PostComment {
   id: string;
@@ -105,6 +106,7 @@ export function usePostComments(postId: string): UsePostCommentsResult {
     try {
       const profile = loadProfile();
       const authorName = (profile.name.trim() || "You").slice(0, AUTHOR_NAME_MAX_LENGTH);
+      await claimProfileName(db, authorName, user.id);
       await addDoc(commentsCollection(postId), {
         authorId: user.id,
         authorName,
@@ -113,7 +115,11 @@ export function usePostComments(postId: string): UsePostCommentsResult {
       });
       setError(null);
     } catch (submitError) {
-      setError(commentErrorMessage(submitError, "write"));
+      setError(
+        submitError instanceof Error && !(submitError instanceof FirebaseError)
+          ? submitError.message
+          : commentErrorMessage(submitError, "write"),
+      );
       throw submitError;
     } finally {
       setSubmitting(false);

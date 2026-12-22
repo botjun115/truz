@@ -1,5 +1,6 @@
 "use client";
 
+import { NameClaimGate } from "@/components/Onboarding/NameClaimGate";
 import { OnboardingScreen } from "@/components/Onboarding/OnboardingScreen";
 import { useAuth } from "@/context/AuthContext";
 import { useUserProfile } from "@/hooks/useUserProfile";
@@ -33,5 +34,5 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
     return <OnboardingScreen update={update} />;
   }
 
-  return children;
+  return <NameClaimGate>{children}</NameClaimGate>;
 }

@@ -26,11 +26,11 @@ import {
   resolveOwnAvatarUrl,
   saveUserAvatar,
 } from "@/lib/publicAvatar";
+import { loadPostedClipUrls } from "@/lib/clipStorage";
 import { loadPostedMomentUrls, momentPhotosFromUrls } from "@/lib/momentStorage";
 import { questToFeedItem } from "@/lib/questToFeedItem";
 import { MAX_MOMENT_CARDS } from "@/types/capture";
-import { isQuestFeedPost, type TextPost } from "@/lib/textPost";
-import { normalizeProfileName } from "@/lib/uniqueName";
+import { attachQuestFeedMedia, isQuestFeedPost, type TextPost } from "@/lib/textPost";
 import type { FeedItem, FeedTab } from "@/types/feed";
 import type { PhotoAsset } from "@/types/photo";
 
@@ -77,27 +77,20 @@ function questFeedItem(post: TextPost, avatarUrl: string | null): FeedItem | nul
   };
 }
 
-function isOwnPost(
-  post: TextPost,
-  currentUserId: string | null,
-  profileName: string,
-): boolean {
-  if (currentUserId !== null && post.authorId === currentUserId) return true;
-  const localName = normalizeProfileName(profileName);
-  return localName.length > 0 && localName !== "you" && normalizeProfileName(post.authorName) === localName;
+function isOwnPost(post: TextPost, currentUserId: string | null): boolean {
+  return currentUserId !== null && post.authorId === currentUserId;
 }
 
 function sharedRows(
   posts: TextPost[],
   currentUserId: string | null,
-  profileName: string,
   ownAvatarUrl: string | null,
   publicAvatars: Record<string, string>,
 ): Array<{ key: string; item: FeedItem } | { key: string; post: TextPost }> {
   return posts.flatMap((post): Array<{ key: string; item: FeedItem } | { key: string; post: TextPost }> => {
     const avatarUrl =
       publicAvatars[post.authorId] ??
-      (isOwnPost(post, currentUserId, profileName) ? ownAvatarUrl : null);
+      (isOwnPost(post, currentUserId) ? ownAvatarUrl : null);
     const item = questFeedItem(post, avatarUrl);
     if (item) return [{ key: post.id, item }];
     return [{ key: post.id, post }];
@@ -179,11 +172,10 @@ export function HomeFeed() {
       sharedRows(
         visiblePosts,
         user?.id ?? null,
-        profile.name,
         resolveOwnAvatarUrl(profile),
         publicAvatars,
       ),
-    [visiblePosts, user?.id, profile.name, profile.avatarPublicUrl, profile.avatarDataUrl, publicAvatars],
+    [visiblePosts, user?.id, profile.avatarPublicUrl, profile.avatarDataUrl, publicAvatars],
   );
 
   useEffect(() => {
@@ -225,6 +217,39 @@ export function HomeFeed() {
     if (!hydrated || !user) return;
     void saveUserPrivacy(db, user.id, profile.isPrivate).catch(() => undefined);
   }, [hydrated, user, profile.isPrivate]);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    const ownPosts = sharedPosts.posts.filter(
+      (post) => post.authorId === user.id && isQuestFeedPost(post),
+    );
+    void (async () => {
+      for (const post of ownPosts) {
+        if (cancelled) return;
+        const startPhotoUrl = post.startPhotoUrl;
+        if (!startPhotoUrl) continue;
+        const localMoments =
+          post.momentPhotoUrls.length > 0 ? [] : loadPostedMomentUrls(startPhotoUrl);
+        const localClips = loadPostedClipUrls(startPhotoUrl);
+        const startVideoUrl = post.startVideoUrl ? null : localClips.start;
+        const endVideoUrl = post.endVideoUrl ? null : localClips.end;
+        if (localMoments.length === 0 && !startVideoUrl && !endVideoUrl) continue;
+        try {
+          await attachQuestFeedMedia(db, post.id, {
+            momentPhotoUrls: localMoments,
+            startVideoUrl,
+            endVideoUrl,
+          });
+        } catch {
+          return;
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sharedPosts.posts, user]);
   const activeItems = useMemo(
     () =>
       quests
@@ -275,7 +300,7 @@ export function HomeFeed() {
                   post={row.post}
                   avatarUrl={
                     publicAvatars[row.post.authorId] ??
-                    (isOwnPost(row.post, user?.id ?? null, profile.name)
+                    (isOwnPost(row.post, user?.id ?? null)
                       ? resolveOwnAvatarUrl(profile)
                       : null)
                   }

@@ -22,6 +22,7 @@ import {
   TEXT_POST_MAX_LENGTH,
   saveQuestFeedPost,
 } from "@/lib/textPost";
+
 import {
   deleteQuestMomentBlobs,
   loadQuestMomentPhotos,
@@ -30,6 +31,7 @@ import {
 } from "@/lib/momentStorage";
 import { savePostedClipBlobs, savePostedClipUrls } from "@/lib/clipStorage";
 import { deleteVideoBlob, getVideoBlob, saveVideoBlob } from "@/lib/videoStorage";
+import { claimProfileName } from "@/lib/uniqueName";
 import { generateId } from "@/utils/id";
 import type { PhotoAsset } from "@/types/photo";
 
@@ -214,6 +216,7 @@ export function CreateFlow() {
       if (!user) {
         throw new Error("ログインしていないため写真を保存できません。");
       }
+      await claimProfileName(db, authorName, user.id);
 
       const momentPhotoUrls: string[] = [];
       for (const moment of flow.momentPhotos) {
@@ -268,15 +271,32 @@ export function CreateFlow() {
               startPhotoUrl,
               endPhotoUrl: endUrl,
               durationMs,
+              momentPhotoUrls,
             });
-          } catch (retryError) {
-            const retryCode = retryError instanceof FirebaseError ? retryError.code : "unknown";
-            console.error("[TRUZ] quest firestore save failed:", { code: retryCode, error: retryError });
-            throw new Error(
-              retryCode === "permission-denied"
-                ? "END投稿を保存できません (permission-denied)。ログイン済みの本人による作成がルールで許可されていません。"
-                : `END投稿を保存できません (${retryCode})`,
-            );
+          } catch (momentError) {
+            const momentCode = momentError instanceof FirebaseError ? momentError.code : "unknown";
+            if (momentCode !== "permission-denied") {
+              console.error("[TRUZ] quest firestore save failed:", { code: momentCode, error: momentError });
+              throw new Error(`END投稿を保存できません (${momentCode})`);
+            }
+            try {
+              await saveQuestFeedPost(db, {
+                authorId: user.id,
+                authorName,
+                text: postedQuestName,
+                startPhotoUrl,
+                endPhotoUrl: endUrl,
+                durationMs,
+              });
+            } catch (retryError) {
+              const retryCode = retryError instanceof FirebaseError ? retryError.code : "unknown";
+              console.error("[TRUZ] quest firestore save failed:", { code: retryCode, error: retryError });
+              throw new Error(
+                retryCode === "permission-denied"
+                  ? "END投稿を保存できません (permission-denied)。ログイン済みの本人による作成がルールで許可されていません。"
+                  : `END投稿を保存できません (${retryCode})`,
+              );
+            }
           }
         } else {
           console.error("[TRUZ] quest firestore save failed:", { code, error });

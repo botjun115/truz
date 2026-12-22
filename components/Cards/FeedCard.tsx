@@ -307,6 +307,16 @@ export function FeedCard({
 
   const router = useRouter();
   const { user: currentUser } = useAuth();
+  const openAuthorProfile = () => {
+    const authorId = item.author?.id;
+    if (!authorId) return;
+    router.push(
+      currentUser?.id === authorId ? ROUTES.profile : ROUTES.userProfile(authorId),
+    );
+  };
+  const openPost = () => {
+    router.push(ROUTES.post(item.id));
+  };
   const [liked, setLiked] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentText, setCommentText] = useState("");
@@ -428,13 +438,7 @@ const toggleLike = () => {
         <button
           type="button"
           aria-label={`${userName} profile`}
-          onClick={() => {
-            const authorId = item.author?.id;
-            if (!authorId) return;
-            router.push(
-              currentUser?.id === authorId ? ROUTES.profile : ROUTES.userProfile(authorId),
-            );
-          }}
+          onClick={openAuthorProfile}
           className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2 text-lg font-bold text-ink dark:bg-[#202020] dark:text-white"
         >
           {avatarUri && !avatarFailed ? (
@@ -452,9 +456,13 @@ const toggleLike = () => {
         </button>
 
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[17px] font-bold text-ink dark:text-white">
+          <button
+            type="button"
+            onClick={openAuthorProfile}
+            className="block max-w-full truncate text-left text-[17px] font-bold text-ink dark:text-white"
+          >
             {userName}
-          </p>
+          </button>
 
           <p className="text-[14px] text-soft dark:text-white/55">
             {postedAt}
@@ -587,13 +595,21 @@ const toggleLike = () => {
       </div>
 
       <p className="mt-4 text-[17px] leading-6">
-        <span className="mr-2 font-bold text-ink dark:text-white">
+        <button
+          type="button"
+          onClick={openAuthorProfile}
+          className="mr-2 font-bold text-ink dark:text-white"
+        >
           {userName}
-        </span>
+        </button>
 
-        <span className="text-ink/80 dark:text-white/65">
+        <button
+          type="button"
+          onClick={openPost}
+          className="text-left text-ink/80 dark:text-white/65"
+        >
           {durationLabel ? `${durationLabel} ${questName}` : questName}
-        </span>
+        </button>
       </p>
 
       {commentsOpen && (

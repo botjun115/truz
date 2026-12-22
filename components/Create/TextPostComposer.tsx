@@ -12,6 +12,7 @@ import {
   TEXT_POST_MAX_LENGTH,
   textPostsCollection,
 } from "@/lib/textPost";
+import { claimProfileName } from "@/lib/uniqueName";
 
 export function TextPostComposer({
   open,
@@ -38,6 +39,7 @@ export function TextPostComposer({
     setError(null);
     try {
       const authorName = (profile.name.trim() || "You").slice(0, AUTHOR_NAME_MAX_LENGTH);
+      await claimProfileName(db, authorName, user.id);
       await addDoc(textPostsCollection(db), {
         authorId: user.id,
         authorName,
@@ -47,12 +49,16 @@ export function TextPostComposer({
       setText("");
       onClose();
     } catch (submitError) {
-      const code = submitError instanceof FirebaseError ? submitError.code : "unknown";
-      setError(
-        code === "permission-denied"
-          ? "投稿を保存できません (permission-denied)。ログイン済みユーザーへの作成がルールで許可されていません。"
-          : `投稿を保存できません (${code})`,
-      );
+      if (submitError instanceof Error && !(submitError instanceof FirebaseError)) {
+        setError(submitError.message);
+      } else {
+        const code = submitError instanceof FirebaseError ? submitError.code : "unknown";
+        setError(
+          code === "permission-denied"
+            ? "投稿を保存できません (permission-denied)。ログイン済みユーザーへの作成がルールで許可されていません。"
+            : `投稿を保存できません (${code})`,
+        );
+      }
     } finally {
       setSaving(false);
     }

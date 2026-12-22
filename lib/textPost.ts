@@ -2,7 +2,9 @@ import {
   Timestamp,
   addDoc,
   collection,
+  doc,
   serverTimestamp,
+  updateDoc,
   type Firestore,
 } from "firebase/firestore";
 import { COLLECTIONS } from "@/lib/firebase/collections";
@@ -117,6 +119,29 @@ export async function saveQuestFeedPost(
     ...(endVideoUrl ? { endVideoUrl } : {}),
     createdAt: serverTimestamp(),
   });
+}
+
+export async function attachQuestFeedMedia(
+  db: Firestore,
+  postId: string,
+  input: {
+    momentPhotoUrls?: string[];
+    startVideoUrl?: string | null;
+    endVideoUrl?: string | null;
+  },
+): Promise<void> {
+  const patch: Record<string, string | string[]> = {};
+  const momentPhotoUrls = (input.momentPhotoUrls ?? [])
+    .map((url) => url.trim())
+    .filter((url) => url.startsWith("https://") && url.length <= 2048)
+    .slice(0, 9);
+  const startVideoUrl = readPhotoUrl(input.startVideoUrl);
+  const endVideoUrl = readPhotoUrl(input.endVideoUrl);
+  if (momentPhotoUrls.length > 0) patch.momentPhotoUrls = momentPhotoUrls;
+  if (startVideoUrl) patch.startVideoUrl = startVideoUrl;
+  if (endVideoUrl) patch.endVideoUrl = endVideoUrl;
+  if (Object.keys(patch).length === 0) return;
+  await updateDoc(doc(db, COLLECTIONS.feed, postId), patch);
 }
 
 export async function savePhotoFeedPost(

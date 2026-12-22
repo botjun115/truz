@@ -49,7 +49,17 @@ export function TextPostCard({
         >
           <ProfileAvatar name={post.authorName} avatarDataUrl={avatarUrl} size={48} />
         </button>
-        <p className="min-w-0 flex-1 truncate text-[17px] font-bold text-ink dark:text-white">{post.authorName}</p>
+        <button
+          type="button"
+          onClick={() =>
+            router.push(
+              user?.id === post.authorId ? ROUTES.profile : ROUTES.userProfile(post.authorId),
+            )
+          }
+          className="min-w-0 flex-1 truncate text-left text-[17px] font-bold text-ink dark:text-white"
+        >
+          {post.authorName}
+        </button>
         <time className="shrink-0 text-[13px] text-soft dark:text-white/55" dateTime={post.createdAt?.toISOString()}>
           {formatPostedAt(post.createdAt)}
         </time>
@@ -63,7 +73,13 @@ export function TextPostCard({
           />
         </div>
       ) : null}
-      <p className="whitespace-pre-wrap text-[16px] leading-6 text-ink dark:text-white/85">{post.text}</p>
+      <button
+        type="button"
+        onClick={() => router.push(ROUTES.post(post.id))}
+        className="block w-full whitespace-pre-wrap text-left text-[16px] leading-6 text-ink dark:text-white/85"
+      >
+        {post.text}
+      </button>
       <button
         type="button"
         onClick={() => setCommentsOpen((open) => !open)}

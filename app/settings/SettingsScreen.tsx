@@ -11,6 +11,11 @@ import { auth, db } from "@/lib/firebase/firebase";
 import { imageFileToResizedDataUrl } from "@/lib/imageFile";
 import { saveUserPrivacy } from "@/lib/privacy";
 import { publishProfileAvatar, resolveOwnAvatarUrl, saveUserAvatar } from "@/lib/publicAvatar";
+import {
+  NAME_CHECK_FAILED_MESSAGE,
+  claimProfileName,
+  isUsableProfileName,
+} from "@/lib/uniqueName";
 import type { ProfileThemePreference } from "@/types/profile";
 
 const NAME_MAX = 30;
@@ -39,6 +44,7 @@ export function SettingsScreen() {
   const [theme, setThemeState] = useState<ProfileThemePreference>("dark");
 
   const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -86,6 +92,23 @@ export function SettingsScreen() {
       setError("名前を入力してください。");
       return;
     }
+    if (!isUsableProfileName(trimmedName)) {
+      setError("この名前は使えません。");
+      return;
+    }
+    if (!user) {
+      setError("ログインしていないため、公開設定を保存できません。");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await claimProfileName(db, trimmedName, user.id);
+    } catch (nameError) {
+      setSaving(false);
+      setError(nameError instanceof Error ? nameError.message : NAME_CHECK_FAILED_MESSAGE);
+      return;
+    }
     const avatarChanged = avatarDataUrl !== profile.avatarDataUrl;
     const ok = update({
       name: trimmedName.slice(0, NAME_MAX),
@@ -97,13 +120,11 @@ export function SettingsScreen() {
       theme,
     });
     if (!ok) {
+      setSaving(false);
       setError("保存容量が上限を超えました。画像を小さいものに変えてお試しください。");
       return;
     }
     try {
-      if (!user) {
-        throw new Error("ログインしていないため、公開設定を保存できません。");
-      }
       await saveUserPrivacy(db, user.id, isPrivate);
     } catch (privacyError) {
       const message = privacyError instanceof Error ? privacyError.message : "";
@@ -112,6 +133,7 @@ export function SettingsScreen() {
           ? "公開設定を保存できませんでした。Firestoreのルール公開が必要です。"
           : message || "公開設定を保存できませんでした。",
       );
+      setSaving(false);
       return;
     }
     const needsPublish =
@@ -132,9 +154,11 @@ export function SettingsScreen() {
             ? saveError.message
             : "プロフィール画像を公開できませんでした。",
         );
+        setSaving(false);
         return;
       }
     }
+    setSaving(false);
     setError(null);
     router.push("/profile");
   };
@@ -187,6 +211,7 @@ export function SettingsScreen() {
             className="h-11 w-full rounded-control border border-line bg-surface-2 px-3 text-sm text-ink outline-none"
           />
           <span className="text-[11px] text-faint">{name.length}/{NAME_MAX}</span>
+          <p className="text-xs text-faint">ほかの人と同じ名前は使えません。</p>
         </section>
 
         <section className="space-y-2">
@@ -272,10 +297,11 @@ export function SettingsScreen() {
 
         <button
           type="button"
+          disabled={saving}
           onClick={() => void handleSave()}
-          className="flex h-12 w-full items-center justify-center rounded-control bg-ink text-sm font-semibold text-bg"
+          className="flex h-12 w-full items-center justify-center rounded-control bg-ink text-sm font-semibold text-bg disabled:opacity-60"
         >
-          Save Changes
+          {saving ? "保存中…" : "Save Changes"}
         </button>
       </main>
       <NavigationBar />
