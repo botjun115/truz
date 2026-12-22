@@ -5,6 +5,7 @@ import { Bell, Home, Search, User, type LucideIcon } from "lucide-react";
 import { FloatingButton } from "@/components/Buttons/FloatingButton";
 import { useCreateQuest } from "@/context/CreateQuestContext";
 import { ROUTES } from "@/constants/routes";
+import { useNotifications } from "@/hooks/useNotifications";
 
 interface NavTab {
   href: string;
@@ -25,10 +26,12 @@ const RIGHT_TABS: readonly NavTab[] = [
 function NavLink({
   tab,
   active,
+  badgeCount = 0,
   onNavigate,
 }: {
   tab: NavTab;
   active: boolean;
+  badgeCount?: number;
   onNavigate: (href: string) => void;
 }) {
   const Icon = tab.icon;
@@ -36,13 +39,22 @@ function NavLink({
     <button
       type="button"
       onClick={() => onNavigate(tab.href)}
-      aria-label={tab.label}
+      aria-label={
+        badgeCount > 0
+          ? `${tab.label} ${badgeCount > 99 ? "99+" : badgeCount}`
+          : tab.label
+      }
       aria-current={active ? "page" : undefined}
-      className={`flex min-h-11 min-w-11 items-center justify-center transition-colors ${
+      className={`relative flex min-h-11 min-w-11 items-center justify-center transition-colors ${
         active ? "text-ink" : "text-faint hover:text-soft"
       }`}
     >
       <Icon size={20} strokeWidth={active ? 2.3 : 1.8} />
+      {badgeCount > 0 ? (
+        <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold leading-none text-bg">
+          {badgeCount > 99 ? "99+" : badgeCount}
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -51,6 +63,7 @@ export function NavigationBar() {
   const pathname = usePathname();
   const router = useRouter();
   const { openSheet } = useCreateQuest();
+  const { unreadCount } = useNotifications();
 
   const navigate = (href: string) => router.push(href);
 
@@ -62,7 +75,13 @@ export function NavigationBar() {
         ))}
         <FloatingButton onClick={openSheet} ariaLabel="Create" />
         {RIGHT_TABS.map((tab) => (
-          <NavLink key={tab.href} tab={tab} active={pathname === tab.href} onNavigate={navigate} />
+          <NavLink
+            key={tab.href}
+            tab={tab}
+            active={pathname === tab.href}
+            badgeCount={tab.href === ROUTES.notifications ? unreadCount : 0}
+            onNavigate={navigate}
+          />
         ))}
       </div>
     </nav>

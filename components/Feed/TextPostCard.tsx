@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MessageCircle } from "lucide-react";
+import { Heart, MessageCircle } from "lucide-react";
 import { ZoomablePhoto } from "@/components/Media/PhotoLightbox";
 import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
 import { ROUTES } from "@/constants/routes";
 import { useAuth } from "@/context/AuthContext";
 import { usePostComments } from "@/hooks/usePostComments";
+import { db } from "@/lib/firebase/firebase";
+import { likePost, loadPostLiked, unlikePost } from "@/lib/likes";
 import { formatPostedAt, type TextPost } from "@/lib/textPost";
 
 export function TextPostCard({
@@ -21,7 +23,51 @@ export function TextPostCard({
   const { user } = useAuth();
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentText, setCommentText] = useState("");
+  const [liked, setLiked] = useState(false);
+  const [likeBusy, setLikeBusy] = useState(false);
   const comments = usePostComments(post.id);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!user?.id) {
+      setLiked(false);
+      return;
+    }
+    void loadPostLiked(db, post.id, user.id)
+      .then((next) => {
+        if (!cancelled) setLiked(next);
+      })
+      .catch(() => {
+        if (!cancelled) setLiked(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [post.id, user?.id]);
+
+  const toggleLike = async () => {
+    if (!user?.id || likeBusy) return;
+    const next = !liked;
+    setLiked(next);
+    setLikeBusy(true);
+    try {
+      if (next) {
+        await likePost({
+          db,
+          postId: post.id,
+          userId: user.id,
+          authorId: post.authorId,
+        });
+      } else {
+        await unlikePost(db, post.id, user.id);
+      }
+    } catch (error) {
+      console.error("[TRUZ] Failed to save like:", error);
+      setLiked(!next);
+    } finally {
+      setLikeBusy(false);
+    }
+  };
 
   const submitComment = async () => {
     const trimmed = commentText.trim();
@@ -80,15 +126,30 @@ export function TextPostCard({
       >
         {post.text}
       </button>
-      <button
-        type="button"
-        onClick={() => setCommentsOpen((open) => !open)}
-        aria-label="Open comments"
-        className="mt-4 flex items-center gap-2 text-ink/80 dark:text-white/75"
-      >
-        <MessageCircle size={22} strokeWidth={2} />
-        <span className="text-[15px] font-semibold">{comments.comments.length}</span>
-      </button>
+      <div className="mt-4 flex items-center gap-5">
+        <button
+          type="button"
+          onClick={() => void toggleLike()}
+          disabled={likeBusy}
+          aria-label={liked ? "Unlike post" : "Like post"}
+          className="flex items-center gap-2 text-ink/80 dark:text-white/75"
+        >
+          <Heart
+            size={22}
+            strokeWidth={2}
+            className={liked ? "fill-[#ff2d7a] text-[#ff2d7a]" : undefined}
+          />
+        </button>
+        <button
+          type="button"
+          onClick={() => setCommentsOpen((open) => !open)}
+          aria-label="Open comments"
+          className="flex items-center gap-2 text-ink/80 dark:text-white/75"
+        >
+          <MessageCircle size={22} strokeWidth={2} />
+          <span className="text-[15px] font-semibold">{comments.comments.length}</span>
+        </button>
+      </div>
       {commentsOpen ? (
         <section className="mt-4 border-t border-line pt-4 dark:border-white/10">
           {comments.loading && comments.comments.length === 0 ? (

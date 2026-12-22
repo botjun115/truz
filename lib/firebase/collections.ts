@@ -5,6 +5,7 @@ export const COLLECTIONS = {
   notifications: "notifications",
   follows: "follows",
   followRequests: "followRequests",
+  likes: "likes",
 } as const;
 
 export type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];
@@ -18,3 +19,6 @@ export const userNotificationsPath = (userId: string): string =>
 
 export const postCommentsPath = (postId: string): string =>
   `${COLLECTIONS.feed}/${postId}/comments`;
+
+export const likeDocId = (postId: string, userId: string): string =>
+  `${postId}_${userId}`;

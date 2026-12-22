@@ -3,11 +3,13 @@
 import { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useIncomingFollowRequests } from "@/hooks/useIncomingFollowRequests";
+import { useUserProfile } from "@/hooks/useUserProfile";
 import { db } from "@/lib/firebase/firebase";
 import { approveFollowRequest, denyFollowRequest } from "@/lib/follows";
 
 export function FollowRequests() {
   const { user } = useAuth();
+  const { profile } = useUserProfile();
   const requests = useIncomingFollowRequests();
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -17,7 +19,7 @@ export function FollowRequests() {
     if (busyId) return;
     setBusyId(fromId);
     try {
-      if (action === "approve") await approveFollowRequest(db, user.id, fromId);
+      if (action === "approve") await approveFollowRequest(db, user.id, fromId, profile.name);
       else await denyFollowRequest(db, user.id, fromId);
     } finally {
       setBusyId(null);

@@ -15,6 +15,7 @@ import { useQuestContext } from "@/context/QuestContext";
 import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
 import { useFollowingIds } from "@/hooks/useFollowingIds";
+import { useConfirmOpenedNotification } from "@/hooks/useConfirmOpenedNotification";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { db } from "@/lib/firebase/firebase";
 import { canViewAuthorPosts, loadUserPrivacy } from "@/lib/privacy";
@@ -126,6 +127,13 @@ export function ProfileScreen({ userId }: { userId?: string }) {
   const sharedPostIds = useMemo(
     () => new Set(myPostsFromFeed.map((post) => post.id)),
     [myPostsFromFeed],
+  );
+  const profileDisplayed = Boolean(userId && viewedUserId && privacyLoaded);
+  useConfirmOpenedNotification(
+    profileDisplayed,
+    profileDisplayed && viewedUserId
+      ? { kind: "profile", targetId: viewedUserId }
+      : null,
   );
 
   return (

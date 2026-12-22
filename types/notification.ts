@@ -1,12 +1,17 @@
-import type { SupportReactionType } from "./reaction";
-
-export type NotificationType = "reaction" | "system";
+export type NotificationType =
+  | "comment"
+  | "follow"
+  | "follow_request"
+  | "follow_accepted"
+  | "like";
 
 export interface AppNotification {
   id: string;
   type: NotificationType;
-  message: string;
-  reactionType: SupportReactionType | null;
+  actorId: string;
+  actorName: string;
+  postId: string;
+  text: string;
   read: boolean;
   createdAt: number;
 }

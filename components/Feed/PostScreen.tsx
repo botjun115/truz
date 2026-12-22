@@ -11,6 +11,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
 import { useFollowingIds } from "@/hooks/useFollowingIds";
+import { useConfirmOpenedNotification } from "@/hooks/useConfirmOpenedNotification";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { db } from "@/lib/firebase/firebase";
 import { canViewAuthorPosts, loadUserPrivacy } from "@/lib/privacy";
@@ -117,6 +118,12 @@ export function PostScreen({ postId }: { postId: string }) {
       (user?.id === post.authorId ? resolveOwnAvatarUrl(profile) : null)
     : null;
   const feedItem = post && canView ? questFeedItem(post, avatarUrl) : null;
+  const postDisplayed =
+    !loading && !error && post !== null && privacyLoaded && canView;
+  useConfirmOpenedNotification(
+    postDisplayed,
+    postDisplayed ? { kind: "post", targetId: postId } : null,
+  );
 
   return (
     <div className="page-shell">

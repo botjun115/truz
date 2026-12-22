@@ -1,6 +1,7 @@
 "use client";
 
 import { CreateFlow } from "@/components/Create/CreateFlow";
+import { NotificationSoundListener } from "@/components/Notifications/NotificationSoundListener";
 import { OnboardingGate } from "@/components/Onboarding/OnboardingGate";
 import { AuthProvider } from "@/context/AuthContext";
 import { CreateQuestProvider } from "@/context/CreateQuestContext";
@@ -20,6 +21,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
                 <OnboardingGate>
                   {children}
                   <CreateFlow />
+                  <NotificationSoundListener />
                 </OnboardingGate>
               </CreateQuestProvider>
             </FeedProvider>

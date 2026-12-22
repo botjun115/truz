@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Upload } from "lucide-react";
+import {
+  isNotificationSoundEnabled,
+  setNotificationSoundEnabled,
+  subscribeNotificationSoundSetting,
+} from "@/lib/notificationSound";
 import { NavigationBar } from "@/components/Navigation/NavigationBar";
 import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
 import { useAuth } from "@/context/AuthContext";
@@ -41,11 +46,19 @@ export function SettingsScreen() {
   const [avatarDataUrl, setAvatarDataUrl] = useState<string | null>(null);
   const [coverDataUrl, setCoverDataUrl] = useState<string | null>(null);
   const [isPrivate, setIsPrivate] = useState(false);
+  const [notificationSound, setNotificationSound] = useState(true);
   const [theme, setThemeState] = useState<ProfileThemePreference>("dark");
 
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNotificationSound(isNotificationSoundEnabled());
+    return subscribeNotificationSoundSetting(() => {
+      setNotificationSound(isNotificationSoundEnabled());
+    });
+  }, []);
 
   useEffect(() => {
     if (!hydrated || loaded) return;
@@ -250,6 +263,30 @@ export function SettingsScreen() {
             hidden
             onChange={(e) => handleCover(e.target.files?.[0])}
           />
+        </section>
+
+        <section className="flex items-center justify-between">
+          <div>
+            <SectionLabel>Notification Sound</SectionLabel>
+            <p className="mt-1 text-xs text-faint">
+              コメント、いいね、フォローが届いたときに音を鳴らします。
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={notificationSound}
+            onClick={() => setNotificationSoundEnabled(!notificationSound)}
+            className={`relative h-7 w-12 rounded-full transition-colors ${
+              notificationSound ? "bg-accent" : "bg-surface-2"
+            }`}
+          >
+            <span
+              className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${
+                notificationSound ? "left-6" : "left-1"
+              }`}
+            />
+          </button>
         </section>
 
         <section className="flex items-center justify-between">

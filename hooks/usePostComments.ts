@@ -5,6 +5,8 @@ import { FirebaseError } from "firebase/app";
 import {
   addDoc,
   collection,
+  doc,
+  getDoc,
   onSnapshot,
   orderBy,
   query,
@@ -15,6 +17,7 @@ import { COLLECTIONS } from "@/lib/firebase/collections";
 import { db } from "@/lib/firebase/firebase";
 import { AUTHOR_NAME_MAX_LENGTH } from "@/lib/textPost";
 import { loadProfile } from "@/lib/profileStorage";
+import { notifyComment, notifyQuietly } from "@/lib/notifications";
 import { claimProfileName } from "@/lib/uniqueName";
 
 export interface PostComment {
@@ -107,11 +110,25 @@ export function usePostComments(postId: string): UsePostCommentsResult {
       const profile = loadProfile();
       const authorName = (profile.name.trim() || "You").slice(0, AUTHOR_NAME_MAX_LENGTH);
       await claimProfileName(db, authorName, user.id);
-      await addDoc(commentsCollection(postId), {
+      const commentRef = await addDoc(commentsCollection(postId), {
         authorId: user.id,
         authorName,
         text: trimmed,
         createdAt: serverTimestamp(),
+      });
+      await notifyQuietly(async () => {
+        const postSnap = await getDoc(doc(db, COLLECTIONS.feed, postId));
+        const recipientId = postSnap.data()?.authorId;
+        if (typeof recipientId !== "string" || !recipientId) return;
+        await notifyComment({
+          db,
+          recipientId,
+          actorId: user.id,
+          actorName: authorName,
+          postId,
+          commentId: commentRef.id,
+          text: trimmed,
+        });
       });
       setError(null);
     } catch (submitError) {

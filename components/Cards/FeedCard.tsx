@@ -9,6 +9,8 @@ import { loadPostedClipObjectUrls, loadPostedClipUrls } from "@/lib/clipStorage"
 import { ROUTES } from "@/constants/routes";
 import { useAuth } from "@/context/AuthContext";
 import { usePostComments } from "@/hooks/usePostComments";
+import { db } from "@/lib/firebase/firebase";
+import { likePost, loadPostLiked, unlikePost } from "@/lib/likes";
 import { buildCaptureSlots, captureSlotLabel, momentSlot } from "@/types/capture";
 import type { FeedItem } from "@/types/feed";
 import { formatDuration, formatTime, formatTimeAgo } from "@/utils/time";
@@ -96,24 +98,6 @@ function getInitial(name: string): string {
 
   return trimmed.charAt(0).toUpperCase();
 }
-const STORAGE_KEY = "truz-feed-interactions-v1";
-
-function loadLiked(postId: string): boolean {
-  try {
-    const saved = localStorage.getItem(`${STORAGE_KEY}:${postId}`);
-
-    if (!saved) return false;
-
-    const parsed: unknown = JSON.parse(saved);
-
-    if (typeof parsed !== "object" || parsed === null) return false;
-
-    return (parsed as Record<string, unknown>).liked === true;
-  } catch {
-    return false;
-  }
-}
-
 function isVideoUri(uri: string): boolean {
   return /\.(mp4|webm|mov)(?:$|\?)/i.test(uri);
 }
@@ -318,9 +302,9 @@ export function FeedCard({
     router.push(ROUTES.post(item.id));
   };
   const [liked, setLiked] = useState(false);
+  const [likeBusy, setLikeBusy] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentText, setCommentText] = useState("");
-  const [hydratedFor, setHydratedFor] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const [clipPlayer, setClipPlayer] = useState<{
@@ -391,30 +375,53 @@ export function FeedCard({
   } = usePostComments(item.id);
 
   useEffect(() => {
-    setLiked(loadLiked(item.id));
-    setHydratedFor(item.id);
     setCurrentIndex(0);
     setLightbox(null);
   }, [item.id]);
 
   useEffect(() => {
-    if (hydratedFor !== item.id) return;
-
-    try {
-      localStorage.setItem(
-        `${STORAGE_KEY}:${item.id}`,
-        JSON.stringify({ liked }),
-      );
-    } catch (error) {
-      console.error("[TRUZ] Failed to save interactions:", error);
+    let cancelled = false;
+    if (!currentUser?.id) {
+      setLiked(false);
+      return;
     }
-  }, [item.id, liked, hydratedFor]);
+    void loadPostLiked(db, item.id, currentUser.id)
+      .then((next) => {
+        if (!cancelled) setLiked(next);
+      })
+      .catch(() => {
+        if (!cancelled) setLiked(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [item.id, currentUser?.id]);
 
   const displayedCommentCount =
     initialCommentCount + comments.length;
-const toggleLike = () => {
-  setLiked((current) => !current);
-};
+  const toggleLike = async () => {
+    if (!currentUser?.id || likeBusy) return;
+    const next = !liked;
+    setLiked(next);
+    setLikeBusy(true);
+    try {
+      if (next) {
+        await likePost({
+          db,
+          postId: item.id,
+          userId: currentUser.id,
+          authorId: item.author?.id ?? "",
+        });
+      } else {
+        await unlikePost(db, item.id, currentUser.id);
+      }
+    } catch (error) {
+      console.error("[TRUZ] Failed to save like:", error);
+      setLiked(!next);
+    } finally {
+      setLikeBusy(false);
+    }
+  };
 
   const submitComment = async () => {
     const trimmed = commentText.trim();
@@ -558,7 +565,8 @@ const toggleLike = () => {
       <div className="mt-4 flex items-center gap-6">
         <button
           type="button"
-          onClick={toggleLike}
+          onClick={() => void toggleLike()}
+          disabled={likeBusy}
           aria-label={liked ? "Unlike post" : "Like post"}
           className="flex items-center gap-2 text-ink dark:text-white"
         >

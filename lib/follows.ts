@@ -14,6 +14,12 @@ import {
   type Unsubscribe,
 } from "firebase/firestore";
 import { COLLECTIONS } from "@/lib/firebase/collections";
+import {
+  notifyFollow,
+  notifyFollowAccepted,
+  notifyFollowRequest,
+  notifyQuietly,
+} from "@/lib/notifications";
 import { loadUserPrivacy } from "@/lib/privacy";
 
 export type FollowRelation = "none" | "requested" | "following";
@@ -122,6 +128,14 @@ export async function followUser(
       fromName: viewerName.trim().slice(0, 40) || "User",
       createdAt: serverTimestamp(),
     });
+    await notifyQuietly(() =>
+      notifyFollowRequest({
+        db,
+        recipientId: targetId,
+        actorId: viewerId,
+        actorName: viewerName,
+      }),
+    );
     return "requested";
   }
 
@@ -131,6 +145,14 @@ export async function followUser(
     createdAt: serverTimestamp(),
   });
   emitFollowEstablished({ followerId: viewerId, followedId: targetId });
+  await notifyQuietly(() =>
+    notifyFollow({
+      db,
+      recipientId: targetId,
+      actorId: viewerId,
+      actorName: viewerName,
+    }),
+  );
   return "following";
 }
 
@@ -159,6 +181,7 @@ export async function approveFollowRequest(
   db: Firestore,
   ownerId: string,
   fromId: string,
+  ownerName = "User",
 ): Promise<void> {
   if (!ownerId || !fromId || ownerId === fromId) {
     throw new Error("フォローリクエストを承認できません。");
@@ -170,6 +193,14 @@ export async function approveFollowRequest(
   });
   await deleteDoc(doc(db, COLLECTIONS.followRequests, followRequestDocId(fromId, ownerId)));
   emitFollowEstablished({ followerId: fromId, followedId: ownerId });
+  await notifyQuietly(() =>
+    notifyFollowAccepted({
+      db,
+      recipientId: fromId,
+      actorId: ownerId,
+      actorName: ownerName,
+    }),
+  );
 }
 
 export async function denyFollowRequest(
