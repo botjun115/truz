@@ -176,9 +176,9 @@ export function CameraLauncher({
         status={camera.status}
         error={camera.error}
       >
-        {captureError ? (
+        {captureError || (camera.status === "live" && camera.error) ? (
           <div className="absolute left-4 right-4 top-20 rounded-lg border border-white/20 bg-black/80 p-3 text-center text-sm text-white">
-            {captureError}
+            {captureError ?? camera.error}
           </div>
         ) : null}
         <CaptureCardStack
@@ -194,7 +194,12 @@ export function CameraLauncher({
       <CameraControls
         canRecord={camera.status === "live"}
         isRecording={isCapturing}
+        facingMode={camera.facingMode}
+        canFlip={camera.status === "live"}
         onRecord={takePhoto}
+        onFlip={() => {
+          void camera.flip();
+        }}
         onClose={onClose}
       />
     </div>
