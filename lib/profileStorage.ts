@@ -1,6 +1,7 @@
 import type { UserProfile } from "@/types/profile";
 
 const STORAGE_KEY = "truz-profile-v1";
+const UID_KEY = "truz-profile-uid-v1";
 
 export const DEFAULT_PROFILE: UserProfile = {
   id: "user_me",
@@ -31,19 +32,61 @@ function isUserProfile(value: unknown): value is UserProfile {
   );
 }
 
-export function hasStoredProfile(): boolean {
-  if (typeof window === "undefined") return false;
+function scopedKey(uid: string): string {
+  return `${STORAGE_KEY}:${uid}`;
+}
+
+function readBoundUid(): string | null {
+  if (typeof window === "undefined") return null;
   try {
-    return window.localStorage.getItem(STORAGE_KEY) !== null;
+    const uid = window.localStorage.getItem(UID_KEY);
+    return uid && uid.trim() ? uid : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function bindProfileUid(uid: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (uid) window.localStorage.setItem(UID_KEY, uid);
+    else window.localStorage.removeItem(UID_KEY);
+  } catch {
+    // Ignore storage access errors; profile load falls back to defaults.
+  }
+}
+
+function readRawProfile(uid: string | null): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    if (uid) {
+      const scoped = window.localStorage.getItem(scopedKey(uid));
+      if (scoped) return scoped;
+
+      const legacy = window.localStorage.getItem(STORAGE_KEY);
+      const boundUid = readBoundUid();
+      if (legacy && (!boundUid || boundUid === uid)) {
+        window.localStorage.setItem(scopedKey(uid), legacy);
+        window.localStorage.setItem(UID_KEY, uid);
+        return legacy;
+      }
+      return null;
+    }
+
+    return window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function hasStoredProfile(): boolean {
+  return readRawProfile(readBoundUid()) !== null;
 }
 
 export function loadProfile(): UserProfile {
   if (typeof window === "undefined") return DEFAULT_PROFILE;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = readRawProfile(readBoundUid());
     if (!raw) return DEFAULT_PROFILE;
     const parsed: unknown = JSON.parse(raw);
     if (isUserProfile(parsed)) return parsed;
@@ -60,7 +103,12 @@ export function loadProfile(): UserProfile {
 export function saveProfile(profile: UserProfile): boolean {
   if (typeof window === "undefined") return false;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+    const uid = readBoundUid();
+    const payload = JSON.stringify(profile);
+    if (uid) {
+      window.localStorage.setItem(scopedKey(uid), payload);
+    }
+    window.localStorage.setItem(STORAGE_KEY, payload);
     return true;
   } catch {
     return false;

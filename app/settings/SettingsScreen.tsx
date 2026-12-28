@@ -42,7 +42,7 @@ const THEMES: readonly ProfileThemePreference[] = ["dark", "light", "system"];
  */
 export function SettingsScreen() {
   const { profile, hydrated, update } = useUserProfile();
-  const { user } = useAuth();
+  const { user, accountEmail } = useAuth();
   const router = useRouter();
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
@@ -57,7 +57,6 @@ export function SettingsScreen() {
   const [pushState, setPushState] = useState<PushClientState | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushError, setPushError] = useState<string | null>(null);
-
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -264,6 +263,15 @@ export function SettingsScreen() {
         {error ? (
           <p className="rounded-control bg-danger/15 px-3 py-2 text-sm text-danger">{error}</p>
         ) : null}
+
+        <section className="space-y-3">
+          <div>
+            <SectionLabel>Account</SectionLabel>
+            <p className="mt-1 text-sm text-ink">
+              {accountEmail ? `${accountEmail} でログイン中` : "ログイン中"}
+            </p>
+          </div>
+        </section>
 
         <section className="space-y-3">
           <SectionLabel>Profile Photo</SectionLabel>

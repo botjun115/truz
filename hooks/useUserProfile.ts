@@ -1,7 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DEFAULT_PROFILE, hasStoredProfile, loadProfile, saveProfile } from "@/lib/profileStorage";
+import { useAuth } from "@/context/AuthContext";
+import {
+  DEFAULT_PROFILE,
+  bindProfileUid,
+  hasStoredProfile,
+  loadProfile,
+  saveProfile,
+} from "@/lib/profileStorage";
 import type { ProfileThemePreference, UserProfile } from "@/types/profile";
 
 export interface UseUserProfileResult {
@@ -32,19 +39,25 @@ export function applyTheme(theme: ProfileThemePreference): void {
  * Hook順序: useState → useRef → useEffect(初回読込) → useEffect(テーマ適用+system追従) → useCallback(update) → return
  */
 export function useUserProfile(): UseUserProfileResult {
+  const { user, status } = useAuth();
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_PROFILE);
-  const [hydrated, setHydrated] = useState(false);
+  const [loadedUid, setLoadedUid] = useState<string | null>(null);
   const [needsSetup, setNeedsSetup] = useState(false);
   const profileRef = useRef<UserProfile>(DEFAULT_PROFILE);
+  const activeUid = user?.id ?? "";
+  const hydrated = status !== "loading" && loadedUid === activeUid;
 
-  // 1. 初回マウントで1回だけ復元
+  // 1. ログインUIDごとにプロフィールを復元する
   useEffect(() => {
+    if (status === "loading") return;
+
+    bindProfileUid(user?.id ?? null);
     const loaded = loadProfile();
     profileRef.current = loaded;
     setProfile(loaded);
     setNeedsSetup(!hasStoredProfile());
-    setHydrated(true);
-  }, []);
+    setLoadedUid(user?.id ?? "");
+  }, [status, user?.id]);
 
   // 2. テーマ適用 + system選択時は端末テーマ変更に追従(cleanupで解除)
   useEffect(() => {

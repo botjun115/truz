@@ -1,38 +1,111 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { LoginScreen } from "@/components/Auth/LoginScreen";
 import { NameClaimGate } from "@/components/Onboarding/NameClaimGate";
 import { OnboardingScreen } from "@/components/Onboarding/OnboardingScreen";
+import { APP_NAME } from "@/constants/config";
+import { DURATION, EASE } from "@/constants/animation";
 import { useAuth } from "@/context/AuthContext";
 import { useUserProfile } from "@/hooks/useUserProfile";
+import { db } from "@/lib/firebase/firebase";
+import { restoreProfileFromAccount } from "@/lib/restoreProfile";
 
 export function OnboardingGate({ children }: { children: React.ReactNode }) {
-  const { status, authError, signIn } = useAuth();
+  const { user, status, isAnonymous } = useAuth();
   const { hydrated, needsSetup, update } = useUserProfile();
+  const reduceMotion = useReducedMotion();
+  const [restoredUid, setRestoredUid] = useState<string | null>(null);
+  const [creatingAccount, setCreatingAccount] = useState(false);
+  const restoring = Boolean(user && hydrated && needsSetup && restoredUid !== user.id);
+  const fade = reduceMotion
+    ? { duration: 0 }
+    : { duration: DURATION.slow, ease: EASE.out };
 
-  if (status === "loading" || !hydrated) {
-    return <div className="page-shell" />;
-  }
+  useEffect(() => {
+    if (!user || !hydrated || !needsSetup) return;
 
-  if (status !== "authenticated") {
-    return (
-      <div className="page-shell">
-        <main className="flex flex-1 flex-col justify-center px-5">
-          <p className="text-sm text-danger">{authError ?? "ログインできません。"}</p>
-          <button
-            type="button"
-            onClick={() => void signIn().catch(() => undefined)}
-            className="btn-primary mt-5 w-full"
-          >
-            もう一度ログイン
-          </button>
-        </main>
-      </div>
-    );
-  }
+    let cancelled = false;
+    void restoreProfileFromAccount(db, user.id)
+      .then((restored) => {
+        if (cancelled || !restored) return;
+        update(restored);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setRestoredUid(user.id);
+      });
 
-  if (needsSetup) {
-    return <OnboardingScreen update={update} />;
-  }
+    return () => {
+      cancelled = true;
+    };
+  }, [user, hydrated, needsSetup, update]);
 
-  return <NameClaimGate>{children}</NameClaimGate>;
+  const loading = status === "loading" || (status === "authenticated" && !hydrated) || restoring;
+  const showLogin =
+    !loading &&
+    (status !== "authenticated" || (isAnonymous && needsSetup && !creatingAccount));
+  const showOnboarding =
+    !loading &&
+    status === "authenticated" &&
+    needsSetup &&
+    (creatingAccount || !isAnonymous);
+
+  return (
+    <AnimatePresence mode="wait">
+      {loading ? (
+        <motion.div
+          key="loading"
+          className="page-shell"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={fade}
+        >
+          <main className="flex flex-1 items-center justify-center">
+            <p className="font-sans text-[28px] font-bold leading-none tracking-[2px] text-ink">
+              {APP_NAME} <span className="text-accent">•</span>
+            </p>
+          </main>
+        </motion.div>
+      ) : null}
+
+      {showLogin ? (
+        <motion.div
+          key="login"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={fade}
+        >
+          <LoginScreen onCreateAccount={() => setCreatingAccount(true)} />
+        </motion.div>
+      ) : null}
+
+      {showOnboarding ? (
+        <motion.div
+          key="onboarding"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={fade}
+        >
+          <OnboardingScreen update={update} />
+        </motion.div>
+      ) : null}
+
+      {!loading && !showLogin && !showOnboarding ? (
+        <motion.div
+          key="app"
+          className="min-h-dvh"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={fade}
+        >
+          <NameClaimGate>{children}</NameClaimGate>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
+  );
 }
