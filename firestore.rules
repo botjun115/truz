@@ -152,6 +152,14 @@ service cloud.firestore {
 
         allow delete: if signedIn() && request.auth.uid == userId;
       }
+
+      match /pushSubscriptions/{subscriptionId} {
+        allow read, write: if false;
+      }
+
+      match /pushDeliveries/{notificationId} {
+        allow read, write: if false;
+      }
     }
 
     match /usernames/{nameKey} {

@@ -14,6 +14,7 @@ import {
   type Unsubscribe,
 } from "firebase/firestore";
 import { COLLECTIONS, userNotificationsPath } from "@/lib/firebase/collections";
+import { requestPushDelivery } from "@/lib/push/deliver";
 import type { AppNotification, NotificationType } from "@/types/notification";
 
 const NOTIFICATION_TYPES: readonly NotificationType[] = [
@@ -114,8 +115,10 @@ async function writeNotification(
     postId: string;
     text: string;
   },
-): Promise<void> {
-  if (!recipientId || !payload.actorId || recipientId === payload.actorId) return;
+): Promise<{ created: boolean; notificationId: string | null }> {
+  if (!recipientId || !payload.actorId || recipientId === payload.actorId) {
+    return { created: false, notificationId: null };
+  }
   const data = {
     type: payload.type,
     actorId: payload.actorId,
@@ -133,13 +136,27 @@ async function writeNotification(
         error && typeof error === "object" && "code" in error
           ? String((error as { code?: unknown }).code)
           : "";
-      if (code === "permission-denied") return;
+      if (code === "permission-denied") {
+        return { created: false, notificationId };
+      }
       throw error;
     }
-    return;
+    return { created: true, notificationId };
   }
   const ref = doc(notificationsCollection(db, recipientId));
   await setDoc(ref, data);
+  return { created: true, notificationId: ref.id };
+}
+
+async function deliverCreatedNotification(
+  recipientId: string,
+  result: { created: boolean; notificationId: string | null },
+): Promise<void> {
+  if (!result.created || !result.notificationId) return;
+  await requestPushDelivery({
+    recipientId,
+    notificationId: result.notificationId,
+  });
 }
 
 export async function notifyQuietly(
@@ -161,7 +178,7 @@ export async function notifyComment(input: {
   commentId: string;
   text: string;
 }): Promise<void> {
-  await writeNotification(
+  const result = await writeNotification(
     input.db,
     input.recipientId,
     input.commentId ? `comment_${input.commentId}` : null,
@@ -173,6 +190,7 @@ export async function notifyComment(input: {
       text: input.text,
     },
   );
+  await deliverCreatedNotification(input.recipientId, result);
 }
 
 export async function notifyLike(input: {
@@ -182,7 +200,7 @@ export async function notifyLike(input: {
   actorName: string;
   postId: string;
 }): Promise<void> {
-  await writeNotification(
+  const result = await writeNotification(
     input.db,
     input.recipientId,
     `like_${input.postId}_${input.actorId}`,
@@ -194,6 +212,7 @@ export async function notifyLike(input: {
       text: "",
     },
   );
+  await deliverCreatedNotification(input.recipientId, result);
 }
 
 export async function notifyFollow(input: {
@@ -202,13 +221,14 @@ export async function notifyFollow(input: {
   actorId: string;
   actorName: string;
 }): Promise<void> {
-  await writeNotification(input.db, input.recipientId, `follow_${input.actorId}`, {
+  const result = await writeNotification(input.db, input.recipientId, `follow_${input.actorId}`, {
     type: "follow",
     actorId: input.actorId,
     actorName: input.actorName,
     postId: "",
     text: "",
   });
+  await deliverCreatedNotification(input.recipientId, result);
 }
 
 export async function notifyFollowRequest(input: {
@@ -217,7 +237,7 @@ export async function notifyFollowRequest(input: {
   actorId: string;
   actorName: string;
 }): Promise<void> {
-  await writeNotification(
+  const result = await writeNotification(
     input.db,
     input.recipientId,
     `follow_request_${input.actorId}`,
@@ -229,6 +249,7 @@ export async function notifyFollowRequest(input: {
       text: "",
     },
   );
+  await deliverCreatedNotification(input.recipientId, result);
 }
 
 export async function notifyFollowAccepted(input: {
@@ -237,7 +258,7 @@ export async function notifyFollowAccepted(input: {
   actorId: string;
   actorName: string;
 }): Promise<void> {
-  await writeNotification(
+  const result = await writeNotification(
     input.db,
     input.recipientId,
     `follow_accepted_${input.actorId}`,
@@ -249,6 +270,7 @@ export async function notifyFollowAccepted(input: {
       text: "",
     },
   );
+  await deliverCreatedNotification(input.recipientId, result);
 }
 
 export function subscribeNotifications(

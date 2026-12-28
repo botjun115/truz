@@ -3,6 +3,7 @@
 import { CreateFlow } from "@/components/Create/CreateFlow";
 import { NotificationSoundListener } from "@/components/Notifications/NotificationSoundListener";
 import { OnboardingGate } from "@/components/Onboarding/OnboardingGate";
+import { ServiceWorkerRegister } from "@/components/Push/ServiceWorkerRegister";
 import { AuthProvider } from "@/context/AuthContext";
 import { CreateQuestProvider } from "@/context/CreateQuestContext";
 import { FeedProvider } from "@/context/FeedContext";
@@ -22,6 +23,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
                   {children}
                   <CreateFlow />
                   <NotificationSoundListener />
+                  <ServiceWorkerRegister />
                 </OnboardingGate>
               </CreateQuestProvider>
             </FeedProvider>
