@@ -106,13 +106,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const runEmailAuth = useCallback(
-    async (task: () => Promise<void>) => {
+    async (task: () => Promise<void>, fallback?: string) => {
       setAuthError(null);
       try {
         await task();
         applyFirebaseUser(auth.currentUser);
       } catch (error) {
-        const message = emailAuthErrorMessage(error);
+        const message = emailAuthErrorMessage(error, fallback);
         setAuthError(message);
         throw new Error(message);
       }
@@ -129,7 +129,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signUpWithEmail = useCallback(
     async (email: string, password: string) => {
-      await runEmailAuth(() => signUpWithEmailAccount(auth, email, password));
+      await runEmailAuth(
+        () => signUpWithEmailAccount(auth, email, password),
+        "アカウントを作成できませんでした。",
+      );
     },
     [runEmailAuth],
   );

@@ -42,7 +42,7 @@ const THEMES: readonly ProfileThemePreference[] = ["dark", "light", "system"];
  */
 export function SettingsScreen() {
   const { profile, hydrated, update } = useUserProfile();
-  const { user, accountEmail } = useAuth();
+  const { user, accountEmail, isAnonymous, signUpWithEmail } = useAuth();
   const router = useRouter();
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
@@ -60,6 +60,12 @@ export function SettingsScreen() {
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [linkEmail, setLinkEmail] = useState("");
+  const [linkPassword, setLinkPassword] = useState("");
+  const [linkConfirmPassword, setLinkConfirmPassword] = useState("");
+  const [linkingEmail, setLinkingEmail] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [linkNotice, setLinkNotice] = useState<string | null>(null);
 
   useEffect(() => {
     setNotificationSound(isNotificationSoundEnabled());
@@ -111,6 +117,31 @@ export function SettingsScreen() {
   const goBack = () => {
     applyTheme(profile.theme);
     router.push("/profile");
+  };
+
+  const handleLinkEmail = async () => {
+    if (linkingEmail) return;
+    setLinkingEmail(true);
+    setLinkError(null);
+    setLinkNotice(null);
+    try {
+      if (linkPassword !== linkConfirmPassword) {
+        throw new Error("パスワードが一致しません。");
+      }
+      await signUpWithEmail(linkEmail, linkPassword);
+      setLinkEmail("");
+      setLinkPassword("");
+      setLinkConfirmPassword("");
+      setLinkNotice("メールアドレスを接続しました。");
+    } catch (linkEmailError) {
+      setLinkError(
+        linkEmailError instanceof Error
+          ? linkEmailError.message
+          : "メールアドレスを接続できませんでした。",
+      );
+    } finally {
+      setLinkingEmail(false);
+    }
   };
 
   const handleAvatar = async (file: File | undefined) => {
@@ -271,6 +302,55 @@ export function SettingsScreen() {
               {accountEmail ? `${accountEmail} でログイン中` : "ログイン中"}
             </p>
           </div>
+          {isAnonymous || !accountEmail ? (
+            <form
+              className="space-y-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleLinkEmail();
+              }}
+            >
+              <p className="text-xs leading-5 text-faint">
+                メールアドレスを接続すると、別の端末でも同じ記録でログインできます。
+              </p>
+              <input
+                type="email"
+                autoComplete="email"
+                inputMode="email"
+                value={linkEmail}
+                onChange={(e) => setLinkEmail(e.target.value)}
+                placeholder="メールアドレス"
+                className="h-11 w-full rounded-control border border-line bg-surface-2 px-3 text-sm text-ink outline-none"
+              />
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={linkPassword}
+                onChange={(e) => setLinkPassword(e.target.value)}
+                placeholder="パスワード（6文字以上）"
+                className="h-11 w-full rounded-control border border-line bg-surface-2 px-3 text-sm text-ink outline-none"
+              />
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={linkConfirmPassword}
+                onChange={(e) => setLinkConfirmPassword(e.target.value)}
+                placeholder="パスワード（確認）"
+                className="h-11 w-full rounded-control border border-line bg-surface-2 px-3 text-sm text-ink outline-none"
+              />
+              {linkError ? (
+                <p className="rounded-control bg-danger/15 px-3 py-2 text-sm text-danger">{linkError}</p>
+              ) : null}
+              {linkNotice ? <p className="text-sm text-soft">{linkNotice}</p> : null}
+              <button
+                type="submit"
+                disabled={linkingEmail}
+                className="inline-flex h-11 items-center justify-center rounded-control border border-line bg-surface px-4 text-sm font-semibold text-ink disabled:opacity-60"
+              >
+                {linkingEmail ? "接続中…" : "メールアドレスを接続"}
+              </button>
+            </form>
+          ) : null}
         </section>
 
         <section className="space-y-3">

@@ -12,7 +12,10 @@ function isFirebaseCode(error: unknown, code: string): boolean {
   return error instanceof FirebaseError && error.code === code;
 }
 
-export function emailAuthErrorMessage(error: unknown): string {
+export function emailAuthErrorMessage(
+  error: unknown,
+  fallback = "ログインできませんでした。",
+): string {
   if (isFirebaseCode(error, "auth/invalid-email")) {
     return "メールアドレスの形式を確認してください。";
   }
@@ -38,7 +41,10 @@ export function emailAuthErrorMessage(error: unknown): string {
   if (isFirebaseCode(error, "auth/operation-not-allowed")) {
     return "メールログインが無効です。FirebaseコンソールのAuthenticationでメール／パスワードを有効にしてください。";
   }
-  return "ログインできませんでした。";
+  if (error instanceof Error && error.message && !(error instanceof FirebaseError)) {
+    return error.message;
+  }
+  return fallback;
 }
 
 function requireEmailPassword(email: string, password: string): { email: string; password: string } {

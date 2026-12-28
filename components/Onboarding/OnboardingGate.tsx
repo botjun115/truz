@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { LoginScreen } from "@/components/Auth/LoginScreen";
+import { SignupScreen } from "@/components/Auth/SignupScreen";
 import { NameClaimGate } from "@/components/Onboarding/NameClaimGate";
 import { OnboardingScreen } from "@/components/Onboarding/OnboardingScreen";
 import { APP_NAME } from "@/constants/config";
@@ -43,14 +44,13 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
   }, [user, hydrated, needsSetup, update]);
 
   const loading = status === "loading" || (status === "authenticated" && !hydrated) || restoring;
+  const showSignup = !loading && creatingAccount && isAnonymous && needsSetup;
   const showLogin =
     !loading &&
+    !showSignup &&
     (status !== "authenticated" || (isAnonymous && needsSetup && !creatingAccount));
   const showOnboarding =
-    !loading &&
-    status === "authenticated" &&
-    needsSetup &&
-    (creatingAccount || !isAnonymous);
+    !loading && status === "authenticated" && needsSetup && !isAnonymous;
 
   return (
     <AnimatePresence mode="wait">
@@ -83,6 +83,18 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
         </motion.div>
       ) : null}
 
+      {showSignup ? (
+        <motion.div
+          key="signup"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={fade}
+        >
+          <SignupScreen onBack={() => setCreatingAccount(false)} />
+        </motion.div>
+      ) : null}
+
       {showOnboarding ? (
         <motion.div
           key="onboarding"
@@ -95,7 +107,7 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
         </motion.div>
       ) : null}
 
-      {!loading && !showLogin && !showOnboarding ? (
+      {!loading && !showLogin && !showSignup && !showOnboarding ? (
         <motion.div
           key="app"
           className="min-h-dvh"
