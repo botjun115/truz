@@ -462,6 +462,25 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /profileComments/{userId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(["count", "updatedAt"])
+        && request.resource.data.count == 1
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(["count", "updatedAt"])
+        && resource.data.count is int
+        && request.resource.data.count == resource.data.count + 1
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
     match /likes/{likeId} {
       allow read: if signedIn();
 

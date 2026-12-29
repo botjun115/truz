@@ -12,7 +12,9 @@ import { useCreateQuest } from "@/context/CreateQuestContext";
 import { useQuestContext } from "@/context/QuestContext";
 import { useQuest } from "@/hooks/useQuest";
 import { useUserProfile } from "@/hooks/useUserProfile";
+import { ROUTES } from "@/constants/routes";
 import { auth, db } from "@/lib/firebase/firebase";
+import { absoluteAppUrl } from "@/lib/share";
 import {
   QuestPhotoUploadError,
   uploadQuestPhoto,
@@ -61,6 +63,7 @@ export function CreateFlow() {
 
   const [shareOpen, setShareOpen] = useState(false);
   const [sharedQuestName, setSharedQuestName] = useState("");
+  const [sharedPostId, setSharedPostId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadedEndUrl, setUploadedEndUrl] = useState<string | null>(null);
@@ -252,8 +255,9 @@ export function CreateFlow() {
         end: endVideoUrl,
       });
 
+      let postedId: string | null = null;
       try {
-        await saveQuestFeedPost(db, {
+        postedId = await saveQuestFeedPost(db, {
           authorId: user.id,
           authorName,
           text: postedQuestName,
@@ -269,7 +273,7 @@ export function CreateFlow() {
         const code = error instanceof FirebaseError ? error.code : "unknown";
         if (code === "permission-denied" && (momentPhotoUrls.length > 0 || startVideoUrl || endVideoUrl)) {
           try {
-            await saveQuestFeedPost(db, {
+            postedId = await saveQuestFeedPost(db, {
               authorId: user.id,
               authorName,
               text: postedQuestName,
@@ -286,7 +290,7 @@ export function CreateFlow() {
               throw new Error("終了投稿を保存できませんでした。");
             }
             try {
-              await saveQuestFeedPost(db, {
+              postedId = await saveQuestFeedPost(db, {
                 authorId: user.id,
                 authorName,
                 text: postedQuestName,
@@ -302,7 +306,7 @@ export function CreateFlow() {
                 throw new Error("終了投稿を保存できませんでした。");
               }
               try {
-                await saveQuestFeedPost(db, {
+                postedId = await saveQuestFeedPost(db, {
                   authorId: user.id,
                   authorName,
                   text: postedQuestName,
@@ -340,6 +344,7 @@ export function CreateFlow() {
       setUploadedEndUrl(null);
       flow.reset();
       setSharedQuestName(postedQuestName);
+      setSharedPostId(postedId);
       setShareOpen(true);
     } catch (error) {
       const step = flow.mode === "end" ? "終了" : "開始";
@@ -427,6 +432,7 @@ export function CreateFlow() {
       <ShareSuccessOverlay
         open={shareOpen}
         questName={sharedQuestName}
+        shareUrl={sharedPostId ? absoluteAppUrl(ROUTES.post(sharedPostId)) : undefined}
         onDone={() => setShareOpen(false)}
       />
     </>

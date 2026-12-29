@@ -21,6 +21,7 @@ export interface ProfileHeaderProps {
   durationMs?: number;
   followerCount?: number;
   shareCount?: number;
+  commentCount?: number;
   showBack?: boolean;
 }
 
@@ -33,10 +34,11 @@ export function ProfileHeader({
   durationMs = 0,
   followerCount = 0,
   shareCount = 0,
+  commentCount = 0,
   showBack = false,
 }: ProfileHeaderProps) {
   const router = useRouter();
-  const level = profileLevel({ durationMs, followerCount, shareCount });
+  const level = profileLevel({ durationMs, followerCount, shareCount, commentCount });
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const avatarUrl = isOwnProfile ? resolveOwnAvatarUrl(profile) : profile.avatarDataUrl;
   const coverUrl = profile.coverDataUrl;

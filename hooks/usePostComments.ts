@@ -18,6 +18,7 @@ import { db } from "@/lib/firebase/firebase";
 import { AUTHOR_NAME_MAX_LENGTH } from "@/lib/textPost";
 import { loadProfile } from "@/lib/profileStorage";
 import { notifyComment, notifyQuietly } from "@/lib/notifications";
+import { recordProfileComment } from "@/lib/profileComments";
 import { claimProfileName } from "@/lib/uniqueName";
 
 export interface PostComment {
@@ -116,9 +117,12 @@ export function usePostComments(postId: string): UsePostCommentsResult {
         text: trimmed,
         createdAt: serverTimestamp(),
       });
+      const postSnap = await getDoc(doc(db, COLLECTIONS.feed, postId));
+      const recipientId = postSnap.data()?.authorId;
+      if (typeof recipientId === "string" && recipientId && recipientId !== user.id) {
+        await recordProfileComment(db, user.id).catch(() => undefined);
+      }
       await notifyQuietly(async () => {
-        const postSnap = await getDoc(doc(db, COLLECTIONS.feed, postId));
-        const recipientId = postSnap.data()?.authorId;
         if (typeof recipientId !== "string" || !recipientId) return;
         await notifyComment({
           db,

@@ -111,6 +111,7 @@ export function ProfileScreen({ userId }: { userId?: string }) {
     if (isOwnProfile || !userId) {
       return {
         ...profile,
+        id: viewedUserId ?? profile.id,
         coverDataUrl: resolveOwnCoverUrl(profile),
       };
     }
@@ -192,6 +193,7 @@ export function ProfileScreen({ userId }: { userId?: string }) {
           durationMs={durationMs}
           followerCount={levelStats.followerCount}
           shareCount={levelStats.shareCount}
+          commentCount={levelStats.commentCount}
           showBack={Boolean(userId) && !isOwnProfile}
           action={
             !isOwnProfile && user && viewedUserId ? (

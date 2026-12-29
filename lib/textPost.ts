@@ -110,7 +110,7 @@ export async function saveQuestFeedPost(
     startVideoUrl?: string | null;
     endVideoUrl?: string | null;
   },
-): Promise<void> {
+): Promise<string> {
   const momentPhotoUrls = (input.momentPhotoUrls ?? [])
     .map((url) => url.trim())
     .filter((url) => url.startsWith("https://") && url.length <= 2048)
@@ -121,7 +121,7 @@ export async function saveQuestFeedPost(
   const startVideoUrl = readPhotoUrl(input.startVideoUrl);
   const endVideoUrl = readPhotoUrl(input.endVideoUrl);
 
-  await addDoc(textPostsCollection(db), {
+  const created = await addDoc(textPostsCollection(db), {
     authorId: input.authorId,
     authorName: input.authorName,
     text: input.text,
@@ -136,6 +136,7 @@ export async function saveQuestFeedPost(
     ...(endVideoUrl ? { endVideoUrl } : {}),
     createdAt: serverTimestamp(),
   });
+  return created.id;
 }
 
 export async function attachQuestFeedMedia(

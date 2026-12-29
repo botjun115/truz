@@ -28,7 +28,7 @@ export function postSharePayload(input: {
     ? `${input.authorName}の投稿「${snippet}」`
     : `${input.authorName}の投稿`;
   return {
-    title: "Truz",
+    title: `${input.authorName}の投稿`,
     text,
     url: absoluteAppUrl(ROUTES.post(input.postId)),
   };
@@ -39,9 +39,12 @@ export function profileSharePayload(input: {
   name: string;
   isOwnProfile: boolean;
 }): SharePayload {
-  const path = input.isOwnProfile || !input.userId ? ROUTES.profile : ROUTES.userProfile(input.userId);
+  const path =
+    input.userId && input.userId !== "user_me"
+      ? ROUTES.userProfile(input.userId)
+      : ROUTES.profile;
   return {
-    title: "Truz",
+    title: `${input.name}のプロフィール`,
     text: `${input.name}のプロフィール`,
     url: absoluteAppUrl(path),
   };

@@ -3,15 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Instagram, Link2, MessageCircle, Share2 } from "lucide-react";
-import { auth, db } from "@/lib/firebase/firebase";
-import { recordProfileShare } from "@/lib/profileShares";
+import { canUseNativeShare, sendShareAndCredit } from "@/lib/shareSend";
 import type { SharePayload } from "@/lib/share";
-
-function rememberShare() {
-  const uid = auth.currentUser?.uid;
-  if (!uid) return;
-  void recordProfileShare(db, uid).catch(() => undefined);
-}
 
 export function ShareSheet({
   open,
@@ -26,8 +19,8 @@ export function ShareSheet({
   const [canNativeShare, setCanNativeShare] = useState(false);
 
   useEffect(() => {
-    setCanNativeShare(typeof navigator !== "undefined" && typeof navigator.share === "function");
-  }, []);
+    setCanNativeShare(canUseNativeShare());
+  }, [open]);
 
   useEffect(() => {
     if (!open) setCopied(false);
@@ -37,30 +30,32 @@ export function ShareSheet({
   const encodedUrl = encodeURIComponent(payload?.url ?? "");
 
   const openIntent = useCallback((url: string) => {
-    if (typeof window !== "undefined") {
-      window.open(url, "_blank", "noopener,noreferrer");
-      rememberShare();
-    }
+    if (typeof window === "undefined") return;
+    window.open(url, "_blank", "noopener,noreferrer");
   }, []);
 
   const handleNativeShare = useCallback(async () => {
     if (!payload) return;
-    try {
-      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-        await navigator.share({ title: payload.title, text: payload.text, url: payload.url });
-        rememberShare();
-      }
-    } catch {
-      // キャンセルは無視する
-    }
+    await sendShareAndCredit(payload);
   }, [payload]);
+
+  const handleAppShare = useCallback(
+    async (fallbackUrl: string) => {
+      if (!payload) return;
+      if (canUseNativeShare()) {
+        await sendShareAndCredit(payload);
+        return;
+      }
+      openIntent(fallbackUrl);
+    },
+    [openIntent, payload],
+  );
 
   const handleCopy = useCallback(async () => {
     if (!payload) return;
     try {
       if (typeof navigator !== "undefined" && navigator.clipboard) {
         await navigator.clipboard.writeText(`${payload.text} ${payload.url}`);
-        rememberShare();
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1800);
       }
@@ -121,14 +116,16 @@ export function ShareSheet({
                 icon={<XLogo />}
                 label="X"
                 onClick={() =>
-                  openIntent(`https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`)
+                  void handleAppShare(
+                    `https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`,
+                  )
                 }
               />
               <ShareRow
                 icon={<MessageCircle size={18} />}
                 label="LINE"
                 onClick={() =>
-                  openIntent(`https://social-plugins.line.me/lineit/share?url=${encodedUrl}`)
+                  void handleAppShare(`https://social-plugins.line.me/lineit/share?url=${encodedUrl}`)
                 }
               />
               <ShareRow

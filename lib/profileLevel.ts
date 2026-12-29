@@ -5,6 +5,7 @@ export function profileLevel(input: {
   durationMs: number;
   followerCount: number;
   shareCount: number;
+  commentCount?: number;
 }): {
   level: number;
   progress: number;
@@ -13,7 +14,8 @@ export function profileLevel(input: {
   const timeLevels = durationMs / THIRTY_MINUTES_MS / 6;
   const followLevels = Math.max(0, input.followerCount) * (4 / 6);
   const shareLevels = Math.max(0, input.shareCount) * (2 / 6);
-  const earned = timeLevels + followLevels + shareLevels;
+  const commentLevels = Math.max(0, input.commentCount ?? 0) * 0.1;
+  const earned = timeLevels + followLevels + shareLevels + commentLevels;
   const whole = Math.floor(earned);
   return {
     level: whole + 1,

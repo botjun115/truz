@@ -3,17 +3,19 @@
 import { useEffect, useState } from "react";
 import { db } from "@/lib/firebase/firebase";
 import { loadFollowerCount } from "@/lib/follows";
+import { subscribeProfileCommentCount } from "@/lib/profileComments";
 import { subscribeProfileShareCount } from "@/lib/profileShares";
 
 export function useProfileLevelStats(userId: string | null): {
   followerCount: number;
   shareCount: number;
+  commentCount: number;
 } {
-  const [stats, setStats] = useState({ followerCount: 0, shareCount: 0 });
+  const [stats, setStats] = useState({ followerCount: 0, shareCount: 0, commentCount: 0 });
 
   useEffect(() => {
     if (!userId) {
-      setStats({ followerCount: 0, shareCount: 0 });
+      setStats({ followerCount: 0, shareCount: 0, commentCount: 0 });
       return;
     }
     let cancelled = false;
@@ -24,7 +26,7 @@ export function useProfileLevelStats(userId: string | null): {
       .catch(() => {
         if (!cancelled) setStats((current) => ({ ...current, followerCount: 0 }));
       });
-    const unsubscribe = subscribeProfileShareCount(
+    const unsubscribeShares = subscribeProfileShareCount(
       db,
       userId,
       (shareCount) => {
@@ -34,9 +36,20 @@ export function useProfileLevelStats(userId: string | null): {
         if (!cancelled) setStats((current) => ({ ...current, shareCount: 0 }));
       },
     );
+    const unsubscribeComments = subscribeProfileCommentCount(
+      db,
+      userId,
+      (commentCount) => {
+        if (!cancelled) setStats((current) => ({ ...current, commentCount }));
+      },
+      () => {
+        if (!cancelled) setStats((current) => ({ ...current, commentCount: 0 }));
+      },
+    );
     return () => {
       cancelled = true;
-      unsubscribe();
+      unsubscribeShares();
+      unsubscribeComments();
     };
   }, [userId]);
 

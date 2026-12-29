@@ -3,14 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Instagram, Link2, MessageCircle, Share2 } from "lucide-react";
-import { auth, db } from "@/lib/firebase/firebase";
-import { recordProfileShare } from "@/lib/profileShares";
-
-function rememberShare() {
-  const uid = auth.currentUser?.uid;
-  if (!uid) return;
-  void recordProfileShare(db, uid).catch(() => undefined);
-}
+import { canUseNativeShare, sendShareAndCredit } from "@/lib/shareSend";
 
 /**
  * 投稿成功直後だけ表示されるモーダルオーバーレイ。
@@ -32,7 +25,7 @@ function buildShareData(questName?: string, shareUrl?: string) {
     : "Truzで挑戦を達成しました！";
   const url =
     shareUrl ?? (typeof window !== "undefined" ? window.location.origin : "https://truz.app");
-  return { title: "Truz", text, url };
+  return { title: name ? `${name}の投稿` : "Truzの投稿", text, url };
 }
 
 export function ShareSuccessOverlay({ open, onDone, questName, shareUrl }: ShareSuccessOverlayProps) {
@@ -40,8 +33,8 @@ export function ShareSuccessOverlay({ open, onDone, questName, shareUrl }: Share
   const [canNativeShare, setCanNativeShare] = useState(false);
 
   useEffect(() => {
-    setCanNativeShare(typeof navigator !== "undefined" && typeof navigator.share === "function");
-  }, []);
+    setCanNativeShare(canUseNativeShare());
+  }, [open]);
 
   useEffect(() => {
     if (!open) setCopied(false);
@@ -52,28 +45,29 @@ export function ShareSuccessOverlay({ open, onDone, questName, shareUrl }: Share
   const encodedUrl = encodeURIComponent(data.url);
 
   const openIntent = useCallback((url: string) => {
-    if (typeof window !== "undefined") {
-      window.open(url, "_blank", "noopener,noreferrer");
-      rememberShare();
-    }
+    if (typeof window === "undefined") return;
+    window.open(url, "_blank", "noopener,noreferrer");
   }, []);
 
   const handleNativeShare = useCallback(async () => {
-    try {
-      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-        await navigator.share({ title: data.title, text: data.text, url: data.url });
-        rememberShare();
+    await sendShareAndCredit(data);
+  }, [data]);
+
+  const handleAppShare = useCallback(
+    async (fallbackUrl: string) => {
+      if (canUseNativeShare()) {
+        await sendShareAndCredit(data);
+        return;
       }
-    } catch {
-      // キャンセル/失敗は無視(投稿機能に影響を与えない)
-    }
-  }, [data.title, data.text, data.url]);
+      openIntent(fallbackUrl);
+    },
+    [data, openIntent],
+  );
 
   const handleCopy = useCallback(async () => {
     try {
       if (typeof navigator !== "undefined" && navigator.clipboard) {
         await navigator.clipboard.writeText(`${data.text} ${data.url}`);
-        rememberShare();
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1800);
       }
@@ -131,7 +125,7 @@ export function ShareSuccessOverlay({ open, onDone, questName, shareUrl }: Share
             {canNativeShare ? (
               <button
                 type="button"
-                onClick={handleNativeShare}
+                onClick={() => void handleNativeShare()}
                 className="mb-3 flex h-12 w-full items-center justify-center gap-2 rounded-[16px] bg-ink text-sm font-semibold text-bg"
               >
                 <Share2 size={18} />
@@ -140,25 +134,27 @@ export function ShareSuccessOverlay({ open, onDone, questName, shareUrl }: Share
             ) : null}
 
             <div className="flex flex-col gap-2.5">
-              <ShareRow icon={<Instagram size={18} />} label="Instagram" onClick={handleNativeShare} />
+              <ShareRow icon={<Instagram size={18} />} label="Instagram" onClick={() => void handleNativeShare()} />
               <ShareRow
                 icon={<XLogo />}
                 label="X"
                 onClick={() =>
-                  openIntent(`https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`)
+                  void handleAppShare(
+                    `https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`,
+                  )
                 }
               />
               <ShareRow
                 icon={<MessageCircle size={18} />}
                 label="LINE"
                 onClick={() =>
-                  openIntent(`https://social-plugins.line.me/lineit/share?url=${encodedUrl}`)
+                  void handleAppShare(`https://social-plugins.line.me/lineit/share?url=${encodedUrl}`)
                 }
               />
               <ShareRow
                 icon={copied ? <Check size={18} /> : <Link2 size={18} />}
                 label={copied ? "コピーしました" : "リンクをコピー"}
-                onClick={handleCopy}
+                onClick={() => void handleCopy()}
               />
             </div>
 
