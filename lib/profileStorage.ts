@@ -68,9 +68,8 @@ function readRawProfile(uid: string | null): string | null {
 
       const legacy = window.localStorage.getItem(STORAGE_KEY);
       const boundUid = readBoundUid();
-      if (legacy && (!boundUid || boundUid === uid)) {
+      if (legacy && boundUid === uid) {
         window.localStorage.setItem(scopedKey(uid), legacy);
-        window.localStorage.setItem(UID_KEY, uid);
         return legacy;
       }
       return null;
@@ -86,6 +85,10 @@ export function hasStoredProfile(): boolean {
   return readRawProfile(readBoundUid()) !== null;
 }
 
+export function hasStoredProfileForUid(uid: string | null): boolean {
+  return readRawProfile(uid) !== null;
+}
+
 export function clearDeletedAccountStorage(uid: string): void {
   if (typeof window === "undefined") return;
   try {
@@ -97,10 +100,10 @@ export function clearDeletedAccountStorage(uid: string): void {
   }
 }
 
-export function loadProfile(): UserProfile {
+export function loadProfileForUid(uid: string | null): UserProfile {
   if (typeof window === "undefined") return DEFAULT_PROFILE;
   try {
-    const raw = readRawProfile(readBoundUid());
+    const raw = readRawProfile(uid);
     if (!raw) return DEFAULT_PROFILE;
     const parsed: unknown = JSON.parse(raw);
     if (isUserProfile(parsed)) return parsed;
@@ -108,6 +111,10 @@ export function loadProfile(): UserProfile {
   } catch {
     return DEFAULT_PROFILE;
   }
+}
+
+export function loadProfile(): UserProfile {
+  return loadProfileForUid(readBoundUid());
 }
 
 /**

@@ -60,21 +60,6 @@ function requireEmailPassword(email: string, password: string): { email: string;
 
 export async function signInWithEmail(auth: Auth, email: string, password: string): Promise<void> {
   const input = requireEmailPassword(email, password);
-  const current = auth.currentUser;
-  if (current?.isAnonymous) {
-    try {
-      await linkWithCredential(current, EmailAuthProvider.credential(input.email, input.password));
-      return;
-    } catch (error) {
-      if (
-        !isFirebaseCode(error, "auth/email-already-in-use") &&
-        !isFirebaseCode(error, "auth/credential-already-in-use") &&
-        !isFirebaseCode(error, "auth/provider-already-linked")
-      ) {
-        throw error;
-      }
-    }
-  }
   await signInWithEmailAndPassword(auth, input.email, input.password);
 }
 

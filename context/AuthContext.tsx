@@ -15,6 +15,7 @@ import {
   signInWithEmail as signInWithEmailAccount,
   signUpWithEmail as signUpWithEmailAccount,
 } from "@/lib/auth/emailSignIn";
+import { clearWelcomeBackPending, markWelcomeBackPending } from "@/lib/auth/welcomeBack";
 import {
   completeGoogleRedirect,
   googleAuthErrorMessage,
@@ -122,7 +123,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithEmail = useCallback(
     async (email: string, password: string) => {
-      await runEmailAuth(() => signInWithEmailAccount(auth, email, password));
+      markWelcomeBackPending();
+      try {
+        await runEmailAuth(() => signInWithEmailAccount(auth, email, password));
+      } catch (error) {
+        clearWelcomeBackPending();
+        throw error;
+      }
     },
     [runEmailAuth],
   );

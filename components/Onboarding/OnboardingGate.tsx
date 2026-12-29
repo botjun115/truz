@@ -1,37 +1,57 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { LoginScreen } from "@/components/Auth/LoginScreen";
 import { SignupScreen } from "@/components/Auth/SignupScreen";
+import { WelcomeBackScreen } from "@/components/Auth/WelcomeBackScreen";
 import { NameClaimGate } from "@/components/Onboarding/NameClaimGate";
 import { OnboardingScreen } from "@/components/Onboarding/OnboardingScreen";
 import { APP_NAME } from "@/constants/config";
 import { DURATION, EASE } from "@/constants/animation";
 import { useAuth } from "@/context/AuthContext";
 import { useUserProfile } from "@/hooks/useUserProfile";
+import {
+  clearWelcomeBackPending,
+  getWelcomeBackServerSnapshot,
+  isWelcomeBackPending,
+  subscribeWelcomeBack,
+} from "@/lib/auth/welcomeBack";
 import { db } from "@/lib/firebase/firebase";
+import { resolveOwnAvatarUrl } from "@/lib/publicAvatar";
 import { restoreProfileFromAccount } from "@/lib/restoreProfile";
 
 export function OnboardingGate({ children }: { children: React.ReactNode }) {
   const { user, status, isAnonymous } = useAuth();
-  const { hydrated, needsSetup, update } = useUserProfile();
+  const { profile, hydrated, needsSetup, update } = useUserProfile();
   const reduceMotion = useReducedMotion();
   const [restoredUid, setRestoredUid] = useState<string | null>(null);
   const [creatingAccount, setCreatingAccount] = useState(false);
-  const restoring = Boolean(user && hydrated && needsSetup && restoredUid !== user.id);
+  const welcomeBack = useSyncExternalStore(
+    subscribeWelcomeBack,
+    isWelcomeBackPending,
+    getWelcomeBackServerSnapshot,
+  );
+  const restoring = Boolean(
+    user && hydrated && restoredUid !== user.id && (needsSetup || welcomeBack),
+  );
   const fade = reduceMotion
     ? { duration: 0 }
     : { duration: DURATION.slow, ease: EASE.out };
 
   useEffect(() => {
-    if (!user || !hydrated || !needsSetup) return;
+    if (!user || !hydrated || restoredUid === user.id) return;
+    if (!needsSetup && !welcomeBack) return;
 
     let cancelled = false;
     void restoreProfileFromAccount(db, user.id)
       .then((restored) => {
-        if (cancelled || !restored) return;
-        update(restored);
+        if (cancelled) return;
+        if (restored) {
+          update(restored);
+          return;
+        }
+        if (needsSetup) clearWelcomeBackPending();
       })
       .catch(() => undefined)
       .finally(() => {
@@ -41,9 +61,13 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [user, hydrated, needsSetup, update]);
+  }, [user, hydrated, needsSetup, welcomeBack, restoredUid, update]);
 
-  const loading = status === "loading" || (status === "authenticated" && !hydrated) || restoring;
+
+  const loading =
+    status === "loading" ||
+    (status === "authenticated" && !hydrated) ||
+    restoring;
   const showSignup = !loading && creatingAccount && isAnonymous && needsSetup;
   const showLogin =
     !loading &&
@@ -51,6 +75,18 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
     (status !== "authenticated" || (isAnonymous && needsSetup && !creatingAccount));
   const showOnboarding =
     !loading && status === "authenticated" && needsSetup && !isAnonymous;
+  const showWelcomeBack =
+    !loading &&
+    welcomeBack &&
+    status === "authenticated" &&
+    !isAnonymous &&
+    !needsSetup &&
+    !showLogin &&
+    !showSignup &&
+    !showOnboarding;
+  const finishWelcomeBack = useCallback(() => {
+    clearWelcomeBackPending();
+  }, []);
 
   return (
     <AnimatePresence mode="wait">
@@ -107,7 +143,26 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
         </motion.div>
       ) : null}
 
-      {!loading && !showLogin && !showSignup && !showOnboarding ? (
+      {showWelcomeBack ? (
+        <motion.div
+          key="welcome-back"
+          className="min-h-dvh"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={fade}
+        >
+          <WelcomeBackScreen
+            name={profile.name}
+            avatarUrl={resolveOwnAvatarUrl(profile)}
+            onFinished={finishWelcomeBack}
+          >
+            <NameClaimGate>{children}</NameClaimGate>
+          </WelcomeBackScreen>
+        </motion.div>
+      ) : null}
+
+      {!loading && !showLogin && !showSignup && !showOnboarding && !showWelcomeBack ? (
         <motion.div
           key="app"
           className="min-h-dvh"

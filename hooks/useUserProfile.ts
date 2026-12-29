@@ -5,8 +5,8 @@ import { useAuth } from "@/context/AuthContext";
 import {
   DEFAULT_PROFILE,
   bindProfileUid,
-  hasStoredProfile,
-  loadProfile,
+  hasStoredProfileForUid,
+  loadProfileForUid,
   saveProfile,
 } from "@/lib/profileStorage";
 import type { ProfileThemePreference, UserProfile } from "@/types/profile";
@@ -51,12 +51,13 @@ export function useUserProfile(): UseUserProfileResult {
   useEffect(() => {
     if (status === "loading") return;
 
-    bindProfileUid(user?.id ?? null);
-    const loaded = loadProfile();
+    const uid = user?.id ?? null;
+    const loaded = loadProfileForUid(uid);
+    bindProfileUid(uid);
     profileRef.current = loaded;
     setProfile(loaded);
-    setNeedsSetup(!hasStoredProfile());
-    setLoadedUid(user?.id ?? "");
+    setNeedsSetup(!hasStoredProfileForUid(uid));
+    setLoadedUid(uid ?? "");
   }, [status, user?.id]);
 
   // 2. テーマ適用 + system選択時は端末テーマ変更に追従(cleanupで解除)
