@@ -69,8 +69,8 @@ export function ReviewScreen({
   endVideoUri = null,
   momentPhotos = [],
   durationMs = null,
-  actionLabel = "Post",
-  postingLabel = "Posting…",
+  actionLabel = "投稿する",
+  postingLabel = "投稿中…",
   onBack,
   onPost,
 }: ReviewScreenProps) {
@@ -92,7 +92,7 @@ export function ReviewScreen({
         <button
           type="button"
           onClick={onBack}
-          aria-label="Back"
+          aria-label="戻る"
           disabled={isPosting}
           className="-ml-2 p-2 text-white"
         >
@@ -105,11 +105,11 @@ export function ReviewScreen({
         {endPhoto ? (
           <>
             <div className="grid grid-cols-2 gap-3">
-              <PhotoFrame photo={photo} videoUri={videoUri} label="START" elapsed="00:00" />
+              <PhotoFrame photo={photo} videoUri={videoUri} label="開始" elapsed="00:00" />
               <PhotoFrame
                 photo={endPhoto}
                 videoUri={endVideoUri}
-                label="END"
+                label="終了"
                 elapsed={formatTime(elapsedMs)}
               />
             </div>
@@ -119,7 +119,7 @@ export function ReviewScreen({
                   <PhotoFrame
                     key={moment.id}
                     photo={moment}
-                    label={`MOMENT ${String(index + 1).padStart(2, "0")}`}
+                    label={`途中 ${String(index + 1).padStart(2, "0")}`}
                   />
                 ))}
               </div>
@@ -143,7 +143,7 @@ export function ReviewScreen({
             ) : (
               <ZoomablePhoto
                 src={photo.uri}
-                alt={questName || "Quest photo"}
+                alt={questName || "クエストの写真"}
                 className="absolute inset-0 h-full w-full object-cover object-center"
               />
             )}

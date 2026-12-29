@@ -17,7 +17,7 @@ export function VideoPlayer({ src, poster, className = "", objectPosition }: Vid
     if (process.env.NODE_ENV !== "production") {
       return (
         <div className="flex h-full w-full items-center justify-center bg-black text-center font-mono text-[10px] text-danger">
-          NO VIDEO URL
+          動画がありません
         </div>
       );
     }

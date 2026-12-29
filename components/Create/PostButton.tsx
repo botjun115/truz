@@ -14,8 +14,8 @@ export interface PostButtonProps {
 export function PostButton({
   onPost,
   isPosting,
-  label = "Post",
-  postingLabel = "Posting…",
+  label = "投稿する",
+  postingLabel = "投稿中…",
 }: PostButtonProps) {
   return (
     <motion.button

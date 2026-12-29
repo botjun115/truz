@@ -30,7 +30,7 @@ export function CameraControls({
       <button
         type="button"
         onClick={onClose}
-        aria-label="Close"
+        aria-label="閉じる"
         className="absolute left-4 top-[calc(env(safe-area-inset-top)+16px)] z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black text-white"
       >
         <X size={20} />
@@ -42,7 +42,7 @@ export function CameraControls({
           onClick={onRecord}
           disabled={!canRecord || isRecording}
           whileTap={canRecord && !isRecording ? { scale: 0.9 } : undefined}
-          aria-label="Capture"
+          aria-label="撮影"
           className="flex h-20 w-20 items-center justify-center rounded-full border border-white/80 bg-black disabled:opacity-60"
         >
           <span

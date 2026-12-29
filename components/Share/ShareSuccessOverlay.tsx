@@ -3,6 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Instagram, Link2, MessageCircle, Share2 } from "lucide-react";
+import { auth, db } from "@/lib/firebase/firebase";
+import { recordProfileShare } from "@/lib/profileShares";
+
+function rememberShare() {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  void recordProfileShare(db, uid).catch(() => undefined);
+}
 
 /**
  * 投稿成功直後だけ表示されるモーダルオーバーレイ。
@@ -20,8 +28,8 @@ export interface ShareSuccessOverlayProps {
 function buildShareData(questName?: string, shareUrl?: string) {
   const name = questName?.trim();
   const text = name
-    ? `I just completed "${name}" on Truz! 🔥`
-    : "I just completed my challenge on Truz! 🔥";
+    ? `Truzで「${name}」を達成しました！`
+    : "Truzで挑戦を達成しました！";
   const url =
     shareUrl ?? (typeof window !== "undefined" ? window.location.origin : "https://truz.app");
   return { title: "Truz", text, url };
@@ -46,6 +54,7 @@ export function ShareSuccessOverlay({ open, onDone, questName, shareUrl }: Share
   const openIntent = useCallback((url: string) => {
     if (typeof window !== "undefined") {
       window.open(url, "_blank", "noopener,noreferrer");
+      rememberShare();
     }
   }, []);
 
@@ -53,6 +62,7 @@ export function ShareSuccessOverlay({ open, onDone, questName, shareUrl }: Share
     try {
       if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
         await navigator.share({ title: data.title, text: data.text, url: data.url });
+        rememberShare();
       }
     } catch {
       // キャンセル/失敗は無視(投稿機能に影響を与えない)
@@ -63,6 +73,7 @@ export function ShareSuccessOverlay({ open, onDone, questName, shareUrl }: Share
     try {
       if (typeof navigator !== "undefined" && navigator.clipboard) {
         await navigator.clipboard.writeText(`${data.text} ${data.url}`);
+        rememberShare();
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1800);
       }
@@ -82,7 +93,7 @@ export function ShareSuccessOverlay({ open, onDone, questName, shareUrl }: Share
         >
           <motion.button
             type="button"
-            aria-label="Close"
+            aria-label="閉じる"
             onClick={onDone}
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             initial={{ opacity: 0 }}
@@ -113,7 +124,7 @@ export function ShareSuccessOverlay({ open, onDone, questName, shareUrl }: Share
                 transition={{ delay: 0.2 }}
                 className="font-display text-xl font-bold text-ink"
               >
-                Posted Successfully
+                投稿しました
               </motion.p>
             </div>
 
@@ -124,7 +135,7 @@ export function ShareSuccessOverlay({ open, onDone, questName, shareUrl }: Share
                 className="mb-3 flex h-12 w-full items-center justify-center gap-2 rounded-[16px] bg-ink text-sm font-semibold text-bg"
               >
                 <Share2 size={18} />
-                Share…
+                共有…
               </button>
             ) : null}
 
@@ -146,7 +157,7 @@ export function ShareSuccessOverlay({ open, onDone, questName, shareUrl }: Share
               />
               <ShareRow
                 icon={copied ? <Check size={18} /> : <Link2 size={18} />}
-                label={copied ? "Copied!" : "Copy Link"}
+                label={copied ? "コピーしました" : "リンクをコピー"}
                 onClick={handleCopy}
               />
             </div>
@@ -156,7 +167,7 @@ export function ShareSuccessOverlay({ open, onDone, questName, shareUrl }: Share
               onClick={onDone}
               className="mt-4 flex h-12 w-full items-center justify-center rounded-[16px] border border-line bg-surface text-sm font-semibold text-ink"
             >
-              Done
+              完了
             </button>
           </motion.div>
         </motion.div>

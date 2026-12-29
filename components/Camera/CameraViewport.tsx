@@ -23,7 +23,7 @@ export function CameraViewport({ videoRef, live = false, overlay }: CameraViewpo
         </div>
       ) : null}
       <span className="absolute left-3 top-3 rounded-full bg-black/40 px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wider text-white backdrop-blur-sm">
-        IN-APP CAMERA
+        アプリ内カメラ
       </span>
       {overlay}
     </div>

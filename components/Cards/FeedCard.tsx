@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Heart, MessageCircle } from "lucide-react";
+import { ShareButton } from "@/components/Share/ShareButton";
+import { postSharePayload } from "@/lib/share";
 import { FeedCardStack } from "@/components/Feed/FeedCardStack";
 import { PhotoLightbox, VideoLightbox, ZoomablePhoto } from "@/components/Media/PhotoLightbox";
 import { loadPostedClipObjectUrls, loadPostedClipUrls } from "@/lib/clipStorage";
@@ -107,7 +109,7 @@ function FeedPhoto({
   label,
 }: {
   uri: string;
-  label: "START" | "END";
+  label: "開始" | "終了";
 }) {
   return (
     <ZoomablePhoto
@@ -125,7 +127,7 @@ function VideoPanel({
   date,
 }: {
   uri: string | null;
-  label: "START" | "END";
+  label: "開始" | "終了";
   elapsed: string;
   date: string;
 }) {
@@ -189,7 +191,7 @@ export function FeedCard({
       "username",
       "displayName",
     ]) ||
-    "You";
+    "あなた";
 
   const avatarUri =
     item.author?.avatarUrl ||
@@ -222,7 +224,7 @@ export function FeedCard({
             "createdAtLabel",
             "relativeTime",
           ],
-          "now",
+          "たった今",
         );
 
   const durationLabel = quest
@@ -237,7 +239,7 @@ export function FeedCard({
           "timeLabel",
           "questDuration",
         ],
-        "0 sec",
+        "0秒",
       );
 
   const questName =
@@ -251,7 +253,7 @@ export function FeedCard({
         "text",
         "name",
       ],
-      "Untitled Quest",
+      "無題のクエスト",
     );
 
   const momentPhotos = quest?.momentPhotos ?? [];
@@ -454,14 +456,14 @@ export function FeedCard({
       <header className="mb-5 flex items-center gap-3">
         <button
           type="button"
-          aria-label={`${userName} profile`}
+          aria-label={`${userName}のプロフィール`}
           onClick={openAuthorProfile}
           className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2 text-lg font-bold text-ink dark:bg-[#202020] dark:text-white"
         >
           {avatarUri && !avatarFailed ? (
             <img
               src={avatarUri}
-              alt={`${userName} profile`}
+              alt={`${userName}のプロフィール`}
               loading="lazy"
               decoding="async"
               className="h-full w-full object-cover"
@@ -496,14 +498,14 @@ export function FeedCard({
           <div className="grid grid-cols-2 gap-3">
             <VideoPanel
               uri={startVideoUri}
-              label="START"
+              label="開始"
               elapsed={startElapsed}
               date={startDate}
             />
 
             <VideoPanel
               uri={endVideoUri}
-              label="END"
+              label="終了"
               elapsed={endElapsed}
               date={endDate}
             />
@@ -518,11 +520,11 @@ export function FeedCard({
                 >
                   <ZoomablePhoto
                     src={moment.uri}
-                    alt={`MOMENT ${String(index + 1).padStart(2, "0")}`}
+                    alt={`途中 ${String(index + 1).padStart(2, "0")}`}
                     className="absolute inset-0 h-full w-full object-cover object-center"
                   />
                   <div className="pointer-events-none absolute bottom-2 left-2 flex flex-col rounded-2xl bg-black/75 px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] text-white">
-                    <span>MOMENT {String(index + 1).padStart(2, "0")}</span>
+                    <span>途中 {String(index + 1).padStart(2, "0")}</span>
                     <span>{photoDateOrFallback(moment.createdAt, startFallbackAt)}</span>
                   </div>
                 </div>
@@ -580,7 +582,7 @@ export function FeedCard({
           type="button"
           onClick={() => void toggleLike()}
           disabled={likeBusy}
-          aria-label={liked ? "Unlike post" : "Like post"}
+          aria-label={liked ? "いいねを取り消す" : "いいね"}
           className="flex items-center gap-2 text-ink dark:text-white"
         >
           <Heart
@@ -600,7 +602,7 @@ export function FeedCard({
           onClick={() =>
             setCommentsOpen((current) => !current)
           }
-          aria-label="Open comments"
+          aria-label="コメントを開く"
           className="flex items-center gap-2 text-ink dark:text-white"
         >
           <MessageCircle
@@ -613,6 +615,16 @@ export function FeedCard({
             {displayedCommentCount}
           </span>
         </button>
+
+        <ShareButton
+          payload={postSharePayload({
+            postId: item.id,
+            authorName: userName,
+            text: questName,
+          })}
+          size={28}
+          className="text-ink/75 dark:text-white/75"
+        />
       </div>
 
       <p className="mt-4 text-[17px] leading-6">
@@ -636,7 +648,7 @@ export function FeedCard({
       {commentsOpen && (
         <section className="mt-5 border-t border-line pt-4 dark:border-white/10">
           {commentsLoading && comments.length === 0 ? (
-            <p className="mb-4 text-[15px] text-soft dark:text-white/55">Loading…</p>
+            <p className="mb-4 text-[15px] text-soft dark:text-white/55">読み込み中…</p>
           ) : null}
 
           {commentsError ? (
@@ -674,7 +686,7 @@ export function FeedCard({
                   submitComment();
                 }
               }}
-              placeholder={`Comment as ${userName}...`}
+              placeholder={`${userName}としてコメント`}
               className="min-w-0 flex-1 rounded-full border border-line bg-surface-2 px-5 py-3 text-[15px] text-ink outline-none placeholder:text-faint focus:border-ink/20 dark:border-white/5 dark:bg-[#202020] dark:text-white dark:placeholder:text-white/35 dark:focus:border-white/20"
             />
 
@@ -684,7 +696,7 @@ export function FeedCard({
               onClick={submitComment}
               className="rounded-full bg-ink px-5 py-3 text-[15px] font-bold text-bg disabled:cursor-not-allowed disabled:opacity-35 dark:bg-white dark:text-black"
             >
-              Post
+              投稿
             </button>
           </div>
         </section>

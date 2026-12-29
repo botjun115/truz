@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Heart, MessageCircle } from "lucide-react";
+import { ShareButton } from "@/components/Share/ShareButton";
+import { postSharePayload } from "@/lib/share";
 import { ZoomablePhoto } from "@/components/Media/PhotoLightbox";
 import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
 import { ROUTES } from "@/constants/routes";
@@ -86,7 +88,7 @@ export function TextPostCard({
       <header className="mb-3 flex items-center gap-3">
         <button
           type="button"
-          aria-label={`${post.authorName} profile`}
+          aria-label={`${post.authorName}のプロフィール`}
           onClick={() =>
             router.push(
               user?.id === post.authorId ? ROUTES.profile : ROUTES.userProfile(post.authorId),
@@ -131,7 +133,7 @@ export function TextPostCard({
           type="button"
           onClick={() => void toggleLike()}
           disabled={likeBusy}
-          aria-label={liked ? "Unlike post" : "Like post"}
+          aria-label={liked ? "いいねを取り消す" : "いいね"}
           className="flex items-center gap-2 text-ink/80 dark:text-white/75"
         >
           <Heart
@@ -143,17 +145,26 @@ export function TextPostCard({
         <button
           type="button"
           onClick={() => setCommentsOpen((open) => !open)}
-          aria-label="Open comments"
+          aria-label="コメントを開く"
           className="flex items-center gap-2 text-ink/80 dark:text-white/75"
         >
           <MessageCircle size={22} strokeWidth={2} />
           <span className="text-[15px] font-semibold">{comments.comments.length}</span>
         </button>
+        <ShareButton
+          payload={postSharePayload({
+            postId: post.id,
+            authorName: post.authorName,
+            text: post.text,
+          })}
+          size={22}
+          className="text-ink/80 dark:text-white/75"
+        />
       </div>
       {commentsOpen ? (
         <section className="mt-4 border-t border-line pt-4 dark:border-white/10">
           {comments.loading && comments.comments.length === 0 ? (
-            <p className="mb-3 text-[15px] text-soft dark:text-white/55">Loading…</p>
+            <p className="mb-3 text-[15px] text-soft dark:text-white/55">読み込み中…</p>
           ) : null}
           {comments.error ? (
             <p className="mb-3 text-[15px] text-soft dark:text-white/55">{comments.error}</p>
@@ -174,7 +185,7 @@ export function TextPostCard({
               onKeyDown={(event) => {
                 if (event.key === "Enter") void submitComment();
               }}
-              placeholder={`Comment as ${post.authorName}...`}
+              placeholder={`${post.authorName}としてコメント`}
               className="min-w-0 flex-1 rounded-full border border-line bg-surface-2 px-5 py-3 text-[15px] text-ink outline-none placeholder:text-faint dark:border-white/5 dark:bg-[#202020] dark:text-white dark:placeholder:text-white/35"
             />
             <button
@@ -183,7 +194,7 @@ export function TextPostCard({
               onClick={() => void submitComment()}
               className="rounded-full bg-ink px-4 py-3 text-[15px] font-bold text-bg disabled:opacity-35 dark:bg-white dark:text-black"
             >
-              Post
+              投稿
             </button>
           </div>
         </section>

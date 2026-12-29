@@ -38,7 +38,7 @@ export function TextPostComposer({
     setSaving(true);
     setError(null);
     try {
-      const authorName = (profile.name.trim() || "You").slice(0, AUTHOR_NAME_MAX_LENGTH);
+      const authorName = (profile.name.trim() || "あなた").slice(0, AUTHOR_NAME_MAX_LENGTH);
       await claimProfileName(db, authorName, user.id);
       await addDoc(textPostsCollection(db), {
         authorId: user.id,
@@ -55,8 +55,8 @@ export function TextPostComposer({
         const code = submitError instanceof FirebaseError ? submitError.code : "unknown";
         setError(
           code === "permission-denied"
-            ? "投稿を保存できません (permission-denied)。ログイン済みユーザーへの作成がルールで許可されていません。"
-            : `投稿を保存できません (${code})`,
+            ? "投稿を保存できません。ログイン済みユーザーへの作成が許可されていません。"
+            : "投稿を保存できませんでした。",
         );
       }
     } finally {
@@ -75,7 +75,7 @@ export function TextPostComposer({
         >
           <button
             type="button"
-            aria-label="Close"
+            aria-label="閉じる"
             onClick={onClose}
             className="absolute inset-0 bg-black/50 backdrop-blur-sm"
           />

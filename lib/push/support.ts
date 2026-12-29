@@ -31,7 +31,7 @@ export function readPushSupport(): PushSupportState {
     return {
       supported: false,
       reason: "unsupported",
-      message: "この環境ではPush通知を確認できません。",
+      message: "この環境ではプッシュ通知を確認できません。",
     };
   }
 
@@ -45,7 +45,7 @@ export function readPushSupport(): PushSupportState {
       supported: false,
       reason: "unsupported",
       message:
-        "このブラウザはPush通知に対応していません。AndroidではChrome、iPhoneではホーム画面に追加したTruzを使ってください。",
+        "このブラウザはプッシュ通知に対応していません。AndroidではChrome、iPhoneではホーム画面に追加したTruzを使ってください。",
     };
   }
 
@@ -54,7 +54,7 @@ export function readPushSupport(): PushSupportState {
       supported: false,
       reason: "ios-home-screen-required",
       message:
-        "iPhoneでは、Safariの共有メニューからホーム画面に追加したTruzでのみPush通知を使えます。",
+        "iPhoneでは、Safariの共有メニューからホーム画面に追加したTruzでのみプッシュ通知を使えます。",
     };
   }
 
@@ -63,7 +63,7 @@ export function readPushSupport(): PushSupportState {
       supported: false,
       reason: "embedded-browser",
       message:
-        "このアプリ内ブラウザにはPushサービスがありません。AndroidではChrome、iPhoneではホーム画面に追加したTruzを使ってください。",
+        "このアプリ内ブラウザにはプッシュ通知の仕組みがありません。AndroidではChrome、iPhoneではホーム画面に追加したTruzを使ってください。",
     };
   }
 
@@ -71,8 +71,8 @@ export function readPushSupport(): PushSupportState {
     supported: true,
     reason: "supported",
     message: isIosDevice()
-      ? "ホーム画面のTruzでPush通知を使えます。"
-      : "このブラウザでPush通知を使えます。",
+      ? "ホーム画面のTruzでプッシュ通知を使えます。"
+      : "このブラウザでプッシュ通知を使えます。",
   };
 }
 

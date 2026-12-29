@@ -125,7 +125,7 @@ export async function followUser(
     await setDoc(doc(db, COLLECTIONS.followRequests, followRequestDocId(viewerId, targetId)), {
       fromId: viewerId,
       toId: targetId,
-      fromName: viewerName.trim().slice(0, 40) || "User",
+      fromName: viewerName.trim().slice(0, 40) || "ユーザー",
       createdAt: serverTimestamp(),
     });
     await notifyQuietly(() =>
@@ -181,7 +181,7 @@ export async function approveFollowRequest(
   db: Firestore,
   ownerId: string,
   fromId: string,
-  ownerName = "User",
+  ownerName = "ユーザー",
 ): Promise<void> {
   if (!ownerId || !fromId || ownerId === fromId) {
     throw new Error("フォローリクエストを承認できません。");
@@ -283,7 +283,7 @@ export function subscribeIncomingFollowRequests(
           fromName:
             typeof data.fromName === "string" && data.fromName.trim()
               ? data.fromName.trim()
-              : "User",
+              : "ユーザー",
         });
       });
       onChange(requests);
@@ -302,6 +302,20 @@ export async function loadFollowingIds(db: Firestore, viewerId: string): Promise
     if (typeof followedId === "string" && followedId) ids.add(followedId);
   });
   return ids;
+}
+
+export async function loadFollowingCount(db: Firestore, userId: string): Promise<number> {
+  const snapshot = await getDocs(
+    query(collection(db, COLLECTIONS.follows), where("followerId", "==", userId)),
+  );
+  return snapshot.size;
+}
+
+export async function loadFollowerCount(db: Firestore, userId: string): Promise<number> {
+  const snapshot = await getDocs(
+    query(collection(db, COLLECTIONS.follows), where("followedId", "==", userId)),
+  );
+  return snapshot.size;
 }
 
 export async function loadUserDisplayNames(
@@ -325,7 +339,7 @@ export async function loadUserDisplayNames(
     });
   }
   for (const id of userIds) {
-    if (!names[id]) names[id] = "User";
+    if (!names[id]) names[id] = "ユーザー";
   }
   return names;
 }

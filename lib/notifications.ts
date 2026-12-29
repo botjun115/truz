@@ -66,7 +66,7 @@ export function readNotification(
   const actorName =
     typeof data.actorName === "string" && data.actorName.trim()
       ? data.actorName.trim()
-      : "User";
+      : "ユーザー";
   return {
     id,
     type: data.type,
@@ -122,7 +122,7 @@ async function writeNotification(
   const data = {
     type: payload.type,
     actorId: payload.actorId,
-    actorName: payload.actorName.trim().slice(0, 40) || "User",
+    actorName: payload.actorName.trim().slice(0, 40) || "ユーザー",
     postId: payload.postId,
     text: payload.text.trim().slice(0, 500),
     read: false,

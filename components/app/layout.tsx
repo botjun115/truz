@@ -13,7 +13,7 @@ const plexMono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: { default: "Truz", template: "%s · Truz" },
-  description: "Effort can be proven.",
+  description: "努力は証明できる。",
 };
 
 export const viewport: Viewport = {

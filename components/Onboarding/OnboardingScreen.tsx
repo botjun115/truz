@@ -10,7 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
 import { auth, db } from "@/lib/firebase/firebase";
 import { imageFileToResizedDataUrl } from "@/lib/imageFile";
-import { publishProfileAvatar, saveUserAvatar } from "@/lib/publicAvatar";
+import { publishProfileAvatar, saveUserAvatar, saveUserCover } from "@/lib/publicAvatar";
 import {
   NAME_CHECK_FAILED_MESSAGE,
   NAME_TAKEN_MESSAGE,
@@ -153,6 +153,10 @@ export function OnboardingScreen({
           const avatarUrl = await publishProfileAvatar(avatarDataUrl, await currentUser.getIdToken());
           await saveUserAvatar(db, user.id, avatarUrl);
           publishedAvatarUrlRef.current = avatarUrl;
+          if (coverDataUrl?.startsWith("data:")) {
+            const coverUrl = await publishProfileAvatar(coverDataUrl, await currentUser.getIdToken());
+            await saveUserCover(db, user.id, coverUrl);
+          }
         } catch {
           // HomeFeed retries publishing the local avatar after setup.
         }

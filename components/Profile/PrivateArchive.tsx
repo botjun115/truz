@@ -16,8 +16,8 @@ export function PrivateArchive() {
   return (
     <section className="relative">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="font-mono text-xs font-semibold uppercase tracking-widest text-soft">
-          Private Archive
+        <h2 className="text-sm font-semibold text-ink">
+          プライベートアーカイブ
         </h2>
         <button
           type="button"
@@ -68,7 +68,7 @@ export function PrivateArchive() {
             >
               <ZoomablePhoto
                 src={item.url}
-                alt="Private archive photo"
+                alt="プライベートアーカイブの写真"
                 className="absolute inset-0 h-full w-full object-cover"
               />
               <button

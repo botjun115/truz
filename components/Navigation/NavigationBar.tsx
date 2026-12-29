@@ -14,13 +14,13 @@ interface NavTab {
 }
 
 const LEFT_TABS: readonly NavTab[] = [
-  { href: ROUTES.home, label: "Home", icon: Home },
-  { href: ROUTES.search, label: "Search", icon: Search },
+  { href: ROUTES.home, label: "ホーム", icon: Home },
+  { href: ROUTES.search, label: "検索", icon: Search },
 ];
 
 const RIGHT_TABS: readonly NavTab[] = [
-  { href: ROUTES.notifications, label: "Notifications", icon: Bell },
-  { href: ROUTES.profile, label: "Profile", icon: User },
+  { href: ROUTES.notifications, label: "通知", icon: Bell },
+  { href: ROUTES.profile, label: "プロフィール", icon: User },
 ];
 
 function NavLink({
@@ -73,7 +73,7 @@ export function NavigationBar() {
         {LEFT_TABS.map((tab) => (
           <NavLink key={tab.href} tab={tab} active={pathname === tab.href} onNavigate={navigate} />
         ))}
-        <FloatingButton onClick={openSheet} ariaLabel="Create" />
+        <FloatingButton onClick={openSheet} ariaLabel="作成" />
         {RIGHT_TABS.map((tab) => (
           <NavLink
             key={tab.href}

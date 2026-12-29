@@ -96,7 +96,7 @@ function handleError(error: unknown) {
     return errorResponse(
       503,
       error.code,
-      "Push購読の保存設定が完了していないため、有効にしていません。",
+      "プッシュ通知の保存設定が完了していないため、有効にしていません。",
     );
   }
   console.error(

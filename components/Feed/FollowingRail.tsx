@@ -27,7 +27,7 @@ export function FollowingRail({
       <ul className="flex items-center gap-2 py-0.5">
         <AnimatePresence initial={false}>
           {userIds.map((id) => {
-            const name = names[id] ?? "User";
+            const name = names[id] ?? "ユーザー";
             return (
               <motion.li
                 key={id}

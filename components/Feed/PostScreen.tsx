@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
+import { ShareButton } from "@/components/Share/ShareButton";
+import { postSharePayload } from "@/lib/share";
 import { FeedCard } from "@/components/Cards/FeedCard";
 import { TextPostCard } from "@/components/Feed/TextPostCard";
 import { NavigationBar } from "@/components/Navigation/NavigationBar";
@@ -140,12 +142,25 @@ export function PostScreen({ postId }: { postId: string }) {
             }
             router.back();
           }}
-          aria-label="Back"
+          aria-label="戻る"
           className="-ml-1 p-2 text-ink"
         >
           <ChevronLeft size={22} />
         </button>
         <h1 className="font-display text-lg font-semibold text-ink">投稿</h1>
+        {post && canView ? (
+          <div className="ml-auto">
+            <ShareButton
+              payload={postSharePayload({
+                postId: post.id,
+                authorName: post.authorName,
+                text: post.text,
+              })}
+              size={20}
+              className="p-2 text-ink"
+            />
+          </div>
+        ) : null}
       </header>
       <main className="flex-1 pb-24">
         {error ? (
@@ -159,7 +174,7 @@ export function PostScreen({ postId }: { postId: string }) {
         ) : null}
         {!loading && post && privacyLoaded && !canView ? (
           <p className="px-5 py-10 text-center text-sm text-soft">
-            This account is private. Follow to see their posts.
+            このアカウントは非公開です。投稿を見るにはフォローしてください。
           </p>
         ) : null}
         {feedItem ? <FeedCard item={feedItem} photoLayout="grid" /> : null}

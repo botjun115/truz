@@ -95,9 +95,9 @@ export async function POST(request: Request) {
       return errorResponse(error.status, error.code, error.message);
     }
     if (error instanceof ServerConfigError) {
-      return errorResponse(503, error.code, "Push送信の設定が完了していません。");
+      return errorResponse(503, error.code, "プッシュ通知の送信設定が完了していません。");
     }
     console.error("[TRUZ] push send failed:", error instanceof Error ? error.name : "unknown");
-    return errorResponse(500, "push-send-failed", "Push通知を送信できませんでした。");
+    return errorResponse(500, "push-send-failed", "プッシュ通知を送信できませんでした。");
   }
 }

@@ -167,7 +167,7 @@ export async function readStoredNotification(
   return {
     type,
     actorId,
-    actorName: readStringField(document.fields, "actorName") || "User",
+    actorName: readStringField(document.fields, "actorName") || "ユーザー",
     postId: readStringField(document.fields, "postId"),
     text: readStringField(document.fields, "text"),
   };

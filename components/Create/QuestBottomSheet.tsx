@@ -30,7 +30,7 @@ export function QuestBottomSheet({
         >
           <motion.button
             type="button"
-            aria-label="Close"
+            aria-label="閉じる"
             onClick={onClose}
             className="absolute inset-0 bg-black/50 backdrop-blur-sm"
             initial={{ opacity: 0 }}
@@ -48,7 +48,7 @@ export function QuestBottomSheet({
           >
             <div className="mx-auto mb-6 h-1 w-10 rounded-full bg-line" />
             <h2 className="mb-6 font-display text-xl font-semibold text-ink">
-              What is today&apos;s quest?
+              今日のクエストは？
             </h2>
             <QuestInput value={questName} onChange={onQuestNameChange} onNext={onNext} />
           </motion.div>

@@ -14,12 +14,15 @@ import { useAuth } from "@/context/AuthContext";
 import { useQuestContext } from "@/context/QuestContext";
 import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
+import { useFollowingCount } from "@/hooks/useFollowCounts";
+import { useProfileLevelStats } from "@/hooks/useProfileLevelStats";
 import { useFollowingIds } from "@/hooks/useFollowingIds";
 import { useConfirmOpenedNotification } from "@/hooks/useConfirmOpenedNotification";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { db } from "@/lib/firebase/firebase";
 import { canViewAuthorPosts, loadUserPrivacy } from "@/lib/privacy";
-import { resolveOwnAvatarUrl } from "@/lib/publicAvatar";
+import { loadUserCover, resolveOwnAvatarUrl, resolveOwnCoverUrl } from "@/lib/publicAvatar";
+import { questDurationTotalMs } from "@/lib/profileLevel";
 import { isQuestFeedPost } from "@/lib/textPost";
 import type { ProfileGridItem } from "@/components/Profile/ProfilePostGrid";
 import type { UserProfile } from "@/types/profile";
@@ -44,8 +47,11 @@ export function ProfileScreen({ userId }: { userId?: string }) {
   );
   const publicAvatars = useAuthorAvatars(viewedAvatarIds);
   const followingIds = useFollowingIds();
+  const followingCount = useFollowingCount(viewedUserId);
+  const levelStats = useProfileLevelStats(viewedUserId);
   const [viewedIsPrivate, setViewedIsPrivate] = useState(false);
   const [privacyLoaded, setPrivacyLoaded] = useState(false);
+  const [viewedCoverUrl, setViewedCoverUrl] = useState<string | null>(null);
   const myPostsFromFeed = useMemo(
     () => posts.filter((post) => viewedUserId !== null && post.authorId === viewedUserId),
     [posts, viewedUserId],
@@ -84,20 +90,42 @@ export function ProfileScreen({ userId }: { userId?: string }) {
       cancelled = true;
     };
   }, [viewedUserId, isOwnProfile, profile.isPrivate]);
+  useEffect(() => {
+    if (!viewedUserId || isOwnProfile) {
+      setViewedCoverUrl(null);
+      return;
+    }
+    let cancelled = false;
+    void loadUserCover(db, viewedUserId)
+      .then((url) => {
+        if (!cancelled) setViewedCoverUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setViewedCoverUrl(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewedUserId, isOwnProfile]);
   const viewedProfile = useMemo<UserProfile>(() => {
-    if (isOwnProfile || !userId) return profile;
+    if (isOwnProfile || !userId) {
+      return {
+        ...profile,
+        coverDataUrl: resolveOwnCoverUrl(profile),
+      };
+    }
     const namedPost = myPostsFromFeed.find((post) => post.authorName.trim().length > 0);
     return {
       ...profile,
       id: userId,
-      name: namedPost?.authorName ?? "User",
+      name: namedPost?.authorName ?? "ユーザー",
       bio: "",
       avatarDataUrl:
         publicAvatars[userId] ??
         (user?.id === userId ? resolveOwnAvatarUrl(profile) : null),
-      coverDataUrl: null,
+      coverDataUrl: viewedCoverUrl,
     };
-  }, [isOwnProfile, userId, profile, myPostsFromFeed, publicAvatars, user?.id]);
+  }, [isOwnProfile, userId, profile, myPostsFromFeed, publicAvatars, user?.id, viewedCoverUrl]);
   const myPosts = useMemo(
     () => quests.filter((quest) => quest.startPhoto !== null),
     [quests],
@@ -138,6 +166,9 @@ export function ProfileScreen({ userId }: { userId?: string }) {
     return [...sharedItems, ...localOnly];
   }, [myPostsFromFeed, myPosts, isOwnProfile]);
   const visibleGridItems = canViewPosts ? gridItems : [];
+  const durationMs = canViewPosts
+    ? questDurationTotalMs(myPostsFromFeed.filter(isQuestFeedPost))
+    : 0;
   const sharedPostIds = useMemo(
     () => new Set(myPostsFromFeed.map((post) => post.id)),
     [myPostsFromFeed],
@@ -156,6 +187,12 @@ export function ProfileScreen({ userId }: { userId?: string }) {
         <ProfileHeader
           profile={viewedProfile}
           isOwnProfile={isOwnProfile || !userId}
+          postCount={visibleGridItems.length}
+          followingCount={followingCount}
+          durationMs={durationMs}
+          followerCount={levelStats.followerCount}
+          shareCount={levelStats.shareCount}
+          showBack={Boolean(userId) && !isOwnProfile}
           action={
             !isOwnProfile && user && viewedUserId ? (
               <FollowButton
@@ -168,21 +205,15 @@ export function ProfileScreen({ userId }: { userId?: string }) {
           }
         />
 
-     
-
-        <div className="mt-5 px-5">
-          <SponsoredSlot />
-        </div>
-
         {isOwnProfile || !userId ? <FollowRequests /> : null}
 
         <div className="mt-6 px-5">
-          <h2 className="mb-3 font-mono text-xs font-semibold uppercase tracking-widest text-soft">
-            Posts
+          <h2 className="mb-3 text-sm font-semibold text-ink">
+            投稿
           </h2>
           {hydrated && privacyLoaded && !canViewPosts ? (
             <p className="py-10 text-center text-sm text-soft">
-              This account is private. Follow to see their posts.
+              このアカウントは非公開です。投稿を見るにはフォローしてください。
             </p>
           ) : null}
           {hydrated && canViewPosts ? (
@@ -200,10 +231,14 @@ export function ProfileScreen({ userId }: { userId?: string }) {
         </div>
 
         {isOwnProfile || !userId ? (
-          <div className="mt-6 px-5">
+          <div className="mt-8 px-5">
             <PrivateArchive />
           </div>
         ) : null}
+
+        <div className="mt-8 px-5">
+          <SponsoredSlot />
+        </div>
       </main>
       <NavigationBar />
     </div>

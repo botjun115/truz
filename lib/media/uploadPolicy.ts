@@ -63,7 +63,7 @@ export function parseUploadRequest(body: unknown): ValidatedUpload {
   const record = body as Record<string, unknown>;
   const kind = record.kind;
   if (kind !== "photo" && kind !== "video") {
-    throw new UploadValidationError("invalid-kind", "kind は photo または video です。");
+    throw new UploadValidationError("invalid-kind", "写真か動画だけを投稿できます。");
   }
 
   const contentType = contentTypeOf(record.contentType);

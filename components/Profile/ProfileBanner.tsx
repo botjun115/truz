@@ -29,7 +29,7 @@ export function ProfileBanner({
   return (
     <div className="flex aspect-[40/9] w-full items-center justify-center gap-2 rounded-media border border-dashed border-faint text-soft">
       <Plus size={16} />
-      <span className="font-mono text-[10px] font-semibold tracking-wider">ADD BANNER</span>
+      <span className="font-mono text-[10px] font-semibold tracking-wider">バナーを追加</span>
     </div>
   );
 }

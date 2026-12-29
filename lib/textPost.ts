@@ -76,7 +76,7 @@ export function readTextPost(id: string, data: Record<string, unknown>): TextPos
   const authorName =
     typeof data.authorName === "string" && data.authorName.trim()
       ? data.authorName.trim()
-      : "You";
+      : "あなた";
   const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate() : null;
 
   return {

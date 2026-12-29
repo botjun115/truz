@@ -23,7 +23,7 @@ export function QuestInput({ value, onChange, onNext }: QuestInputProps) {
         onKeyDown={(event) => {
           if (event.key === "Enter" && canProceed) onNext();
         }}
-        placeholder="Run 10km, Learn React, Read 30 pages…"
+        placeholder="10km走る、本を30ページ読む…"
         className="w-full border-b border-line bg-transparent pb-3 text-2xl font-semibold text-ink outline-none placeholder:text-faint"
       />
       <div className="flex justify-end">
@@ -35,7 +35,7 @@ export function QuestInput({ value, onChange, onNext }: QuestInputProps) {
           className={`flex h-16 w-16 items-center justify-center rounded-full transition-colors ${
             canProceed ? "bg-ink text-bg" : "bg-surface-2 text-faint"
           }`}
-          aria-label="Next"
+          aria-label="次へ"
         >
           <ArrowRight size={26} strokeWidth={2.4} />
         </motion.button>

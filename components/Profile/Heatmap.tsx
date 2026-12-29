@@ -16,7 +16,7 @@ export function Heatmap({ values, weeks = HEATMAP_WEEKS }: HeatmapProps) {
         gridAutoFlow: "column",
       }}
       role="img"
-      aria-label="Consistency heatmap"
+      aria-label="継続状況のヒートマップ"
     >
       {values.map((value, index) => (
         <div

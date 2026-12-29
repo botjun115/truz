@@ -23,7 +23,7 @@ export function isFirebaseConfigured(): boolean {
 export function getFirebaseConfig(): FirebaseEnvConfig {
   if (!isFirebaseConfigured()) {
     throw new Error(
-      "Firebase environment variables are missing. Copy .env.example to .env.local and fill in your project credentials.",
+      "Firebaseの設定が見つかりません。",
     );
   }
   return env as FirebaseEnvConfig;

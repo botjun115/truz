@@ -21,7 +21,12 @@ import { applyTheme, useUserProfile } from "@/hooks/useUserProfile";
 import { auth, db } from "@/lib/firebase/firebase";
 import { imageFileToResizedDataUrl } from "@/lib/imageFile";
 import { saveUserPrivacy } from "@/lib/privacy";
-import { publishProfileAvatar, resolveOwnAvatarUrl, saveUserAvatar } from "@/lib/publicAvatar";
+import {
+  publishProfileAvatar,
+  resolveOwnAvatarUrl,
+  saveUserAvatar,
+  saveUserCover,
+} from "@/lib/publicAvatar";
 import {
   NAME_CHECK_FAILED_MESSAGE,
   claimProfileName,
@@ -83,13 +88,13 @@ export function SettingsScreen() {
       .catch(() => {
         if (!cancelled) {
           setPushState({
-            supportMessage: "Push通知の状態を確認できませんでした。",
+            supportMessage: "プッシュ通知の状態を確認できませんでした。",
             supported: false,
             permission: "unsupported",
             vapidConfigured: false,
             browserSubscribed: false,
             savedOnServer: false,
-            statusLabel: "Push通知の状態を確認できませんでした。",
+            statusLabel: "プッシュ通知の状態を確認できませんでした。",
           });
         }
       });
@@ -177,7 +182,7 @@ export function SettingsScreen() {
       setPushError(
         pushSubscribeError instanceof Error
           ? pushSubscribeError.message
-          : "Push通知を有効にできませんでした。",
+          : "プッシュ通知を有効にできませんでした。",
       );
       await refreshPushState().catch(() => undefined);
     } finally {
@@ -196,7 +201,7 @@ export function SettingsScreen() {
       setPushError(
         pushUnsubscribeError instanceof Error
           ? pushUnsubscribeError.message
-          : "Push通知を解除できませんでした。",
+          : "プッシュ通知を解除できませんでした。",
       );
       await refreshPushState().catch(() => undefined);
     } finally {
@@ -228,12 +233,14 @@ export function SettingsScreen() {
       return;
     }
     const avatarChanged = avatarDataUrl !== profile.avatarDataUrl;
+    const coverChanged = coverDataUrl !== profile.coverDataUrl;
     const ok = update({
       name: trimmedName.slice(0, NAME_MAX),
       bio: bio.slice(0, BIO_MAX),
       avatarDataUrl,
       avatarPublicUrl: avatarChanged ? null : (profile.avatarPublicUrl ?? null),
       coverDataUrl,
+      coverPublicUrl: coverChanged ? null : (profile.coverPublicUrl ?? null),
       isPrivate,
       theme,
     });
@@ -276,6 +283,28 @@ export function SettingsScreen() {
         return;
       }
     }
+    const needsCoverPublish =
+      Boolean(coverDataUrl?.startsWith("data:")) &&
+      (coverChanged || !profile.coverPublicUrl);
+    if (needsCoverPublish && coverDataUrl) {
+      try {
+        const currentUser = auth.currentUser;
+        if (!currentUser || !user) {
+          throw new Error("ログインしていないため、背景画像を公開できません。");
+        }
+        const coverUrl = await publishProfileAvatar(coverDataUrl, await currentUser.getIdToken());
+        await saveUserCover(db, user.id, coverUrl);
+        update({ coverPublicUrl: coverUrl });
+      } catch (saveError) {
+        setError(
+          saveError instanceof Error
+            ? saveError.message
+            : "背景画像を公開できませんでした。",
+        );
+        setSaving(false);
+        return;
+      }
+    }
     setSaving(false);
     setError(null);
     router.push("/profile");
@@ -284,10 +313,10 @@ export function SettingsScreen() {
   return (
     <div className="page-shell">
       <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-line bg-bg/85 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+12px)] backdrop-blur-md">
-        <button type="button" onClick={goBack} aria-label="Back" className="-ml-2 p-2 text-ink">
+        <button type="button" onClick={goBack} aria-label="戻る" className="-ml-2 p-2 text-ink">
           <ChevronLeft size={22} />
         </button>
-        <h1 className="font-display text-lg font-semibold text-ink">Settings</h1>
+        <h1 className="font-display text-lg font-semibold text-ink">設定</h1>
       </header>
 
       <main className="flex-1 space-y-7 px-5 pb-28 pt-5">
@@ -297,7 +326,7 @@ export function SettingsScreen() {
 
         <section className="space-y-3">
           <div>
-            <SectionLabel>Account</SectionLabel>
+            <SectionLabel>アカウント</SectionLabel>
             <p className="mt-1 text-sm text-ink">
               {accountEmail ? `${accountEmail} でログイン中` : "ログイン中"}
             </p>
@@ -354,7 +383,7 @@ export function SettingsScreen() {
         </section>
 
         <section className="space-y-3">
-          <SectionLabel>Profile Photo</SectionLabel>
+          <SectionLabel>プロフィール写真</SectionLabel>
           <div className="flex items-center gap-4">
             <ProfileAvatar
               name={name}
@@ -366,7 +395,7 @@ export function SettingsScreen() {
               onClick={() => avatarInputRef.current?.click()}
               className="inline-flex items-center gap-2 rounded-control border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink"
             >
-              <Upload size={16} /> Change
+              <Upload size={16} /> 変更
             </button>
             <input
               ref={avatarInputRef}
@@ -379,7 +408,7 @@ export function SettingsScreen() {
         </section>
 
         <section className="space-y-2">
-          <SectionLabel>Name</SectionLabel>
+          <SectionLabel>名前</SectionLabel>
           <input
             value={name}
             maxLength={NAME_MAX}
@@ -391,7 +420,7 @@ export function SettingsScreen() {
         </section>
 
         <section className="space-y-2">
-          <SectionLabel>Bio</SectionLabel>
+          <SectionLabel>自己紹介</SectionLabel>
           <textarea
             value={bio}
             maxLength={BIO_MAX}
@@ -403,7 +432,7 @@ export function SettingsScreen() {
         </section>
 
         <section className="space-y-3">
-          <SectionLabel>Cover Image</SectionLabel>
+          <SectionLabel>カバー画像</SectionLabel>
           <div
             className="h-24 w-full rounded-card border border-line bg-surface-2"
             style={
@@ -417,7 +446,7 @@ export function SettingsScreen() {
             onClick={() => coverInputRef.current?.click()}
             className="inline-flex items-center gap-2 rounded-control border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink"
           >
-            <Upload size={16} /> Change Cover
+            <Upload size={16} /> カバーを変更
           </button>
           <input
             ref={coverInputRef}
@@ -430,7 +459,7 @@ export function SettingsScreen() {
 
         <section className="flex items-center justify-between">
           <div>
-            <SectionLabel>Notification Sound</SectionLabel>
+            <SectionLabel>通知音</SectionLabel>
             <p className="mt-1 text-xs text-faint">
               コメント、いいね、フォローが届いたときに音を鳴らします。
             </p>
@@ -454,13 +483,13 @@ export function SettingsScreen() {
 
         <section className="space-y-3">
           <div>
-            <SectionLabel>Push Notifications</SectionLabel>
+            <SectionLabel>プッシュ通知</SectionLabel>
             <p className="mt-1 text-xs text-faint">
               アプリを閉じているときも、許可した場合だけ通知を受け取ります。
             </p>
           </div>
           <p className="text-sm text-ink">
-            {pushState?.statusLabel ?? "Push通知の状態を確認しています…"}
+            {pushState?.statusLabel ?? "プッシュ通知の状態を確認しています…"}
           </p>
           {pushState?.supported ? (
             <p className="text-xs text-faint">{pushState.supportMessage}</p>
@@ -475,7 +504,7 @@ export function SettingsScreen() {
               onClick={() => void handleDisablePush()}
               className="inline-flex h-11 items-center justify-center rounded-control border border-line bg-surface px-4 text-sm font-semibold text-ink disabled:opacity-60"
             >
-              {pushBusy ? "解除中…" : "Push通知を解除"}
+              {pushBusy ? "解除中…" : "プッシュ通知を解除"}
             </button>
           ) : (
             <button
@@ -484,15 +513,15 @@ export function SettingsScreen() {
               onClick={() => void handleEnablePush()}
               className="inline-flex h-11 items-center justify-center rounded-control border border-line bg-surface px-4 text-sm font-semibold text-ink disabled:opacity-60"
             >
-              {pushBusy ? "確認中…" : "Push通知を許可"}
+              {pushBusy ? "確認中…" : "プッシュ通知を許可"}
             </button>
           )}
         </section>
 
         <section className="flex items-center justify-between">
           <div>
-            <SectionLabel>Private Account</SectionLabel>
-            <p className="mt-1 text-xs text-faint">Only approved followers can see your posts.</p>
+            <SectionLabel>非公開アカウント</SectionLabel>
+            <p className="mt-1 text-xs text-faint">承認したフォロワーだけが投稿を見られます。</p>
           </div>
           <button
             type="button"
@@ -512,7 +541,7 @@ export function SettingsScreen() {
         </section>
 
         <section className="space-y-2">
-          <SectionLabel>Theme</SectionLabel>
+          <SectionLabel>テーマ</SectionLabel>
           <div className="grid grid-cols-3 gap-2">
             {THEMES.map((mode) => {
               const active = theme === mode;
@@ -521,11 +550,11 @@ export function SettingsScreen() {
                   key={mode}
                   type="button"
                   onClick={() => previewTheme(mode)}
-                  className={`rounded-control border py-2.5 text-sm font-semibold capitalize transition-colors ${
+                  className={`rounded-control border py-2.5 text-sm font-semibold transition-colors ${
                     active ? "border-accent text-accent" : "border-line text-soft"
                   }`}
                 >
-                  {mode}
+                  {mode === "dark" ? "ダーク" : mode === "light" ? "ライト" : "端末に合わせる"}
                 </button>
               );
             })}
@@ -538,7 +567,7 @@ export function SettingsScreen() {
           onClick={() => void handleSave()}
           className="flex h-12 w-full items-center justify-center rounded-control bg-ink text-sm font-semibold text-bg disabled:opacity-60"
         >
-          {saving ? "保存中…" : "Save Changes"}
+          {saving ? "保存中…" : "変更を保存"}
         </button>
       </main>
       <NavigationBar />

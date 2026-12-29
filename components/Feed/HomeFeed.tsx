@@ -22,9 +22,11 @@ import { canViewAuthorPosts, saveUserPrivacy } from "@/lib/privacy";
 import {
   avatarUrlBelongsToUser,
   loadUserAvatar,
+  loadUserCover,
   publishProfileAvatar,
   resolveOwnAvatarUrl,
   saveUserAvatar,
+  saveUserCover,
 } from "@/lib/publicAvatar";
 import { loadPostedClipUrls } from "@/lib/clipStorage";
 import { loadPostedMomentUrls, momentPhotosFromUrls } from "@/lib/momentStorage";
@@ -213,6 +215,38 @@ export function HomeFeed() {
       cancelled = true;
     };
   }, [hydrated, user, profile.avatarDataUrl, profile.avatarPublicUrl, update]);
+
+  useEffect(() => {
+    if (!hydrated || !user) return;
+    const localDataUrl = profile.coverDataUrl?.startsWith("data:") ? profile.coverDataUrl : null;
+    const localPublicUrl =
+      profile.coverPublicUrl && avatarUrlBelongsToUser(profile.coverPublicUrl, user.id)
+        ? profile.coverPublicUrl
+        : null;
+    if (!localDataUrl && !localPublicUrl) return;
+    const currentUser = auth.currentUser;
+    if (!currentUser) return;
+    let cancelled = false;
+    void loadUserCover(db, user.id)
+      .then(async (existing) => {
+        if (existing && avatarUrlBelongsToUser(existing, user.id)) {
+          if (!cancelled && profile.coverPublicUrl !== existing) {
+            update({ coverPublicUrl: existing });
+          }
+          return;
+        }
+        const coverUrl = localDataUrl
+          ? await publishProfileAvatar(localDataUrl, await currentUser.getIdToken())
+          : localPublicUrl;
+        if (!coverUrl) return;
+        await saveUserCover(db, user.id, coverUrl);
+        if (!cancelled) update({ coverPublicUrl: coverUrl });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, user, profile.coverDataUrl, profile.coverPublicUrl, update]);
 
   useEffect(() => {
     if (!hydrated || !user) return;

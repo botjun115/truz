@@ -36,7 +36,7 @@ export function HomeHeader({
           <button
             type="button"
             onClick={() => router.push(ROUTES.profile)}
-            aria-label="Open profile"
+            aria-label="プロフィールを開く"
             className="shrink-0"
           >
           <ProfileAvatar

@@ -1,5 +1,5 @@
 import { collection, getDocs, query, where, type Firestore } from "firebase/firestore";
-import { loadUserAvatar } from "@/lib/publicAvatar";
+import { loadUserAvatar, loadUserCover } from "@/lib/publicAvatar";
 import { loadUserPrivacy } from "@/lib/privacy";
 import type { UserProfile } from "@/types/profile";
 
@@ -16,16 +16,18 @@ export async function restoreProfileFromAccount(
     }
   });
 
-  const [avatarPublicUrl, isPrivate] = await Promise.all([
+  const [avatarPublicUrl, coverPublicUrl, isPrivate] = await Promise.all([
     loadUserAvatar(db, uid),
+    loadUserCover(db, uid),
     loadUserPrivacy(db, uid),
   ]);
 
-  if (!reservedName && !avatarPublicUrl) return null;
+  if (!reservedName && !avatarPublicUrl && !coverPublicUrl) return null;
 
   return {
-    name: reservedName || "You",
+    name: reservedName || "あなた",
     avatarPublicUrl,
+    coverPublicUrl,
     isPrivate,
   };
 }

@@ -111,15 +111,15 @@ export function CameraLauncher({
     }
     if (isCapturing) return;
     if (kind === "start" && currentSlot === "end") {
-      setCaptureError("ENDはクエスト開始後に撮影します。");
+      setCaptureError("終了写真はクエスト開始後に撮影します。");
       return;
     }
     if ((kind === "end" || kind === "moment") && currentSlot === "start") {
-      setCaptureError("STARTは撮影済みです。");
+      setCaptureError("開始写真は撮影済みです。");
       return;
     }
     if (kind === "moment" && currentSlot === "end") {
-      setCaptureError("ENDはSTOPから撮影します。");
+      setCaptureError("終了写真は終了ボタンから撮影します。");
       return;
     }
 

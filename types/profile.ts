@@ -7,6 +7,7 @@ export interface UserProfile {
   avatarDataUrl: string | null;
   avatarPublicUrl?: string | null;
   coverDataUrl: string | null;
+  coverPublicUrl?: string | null;
   isPrivate: boolean;
   theme: ProfileThemePreference;
 }

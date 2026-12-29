@@ -22,10 +22,10 @@ export function buildCaptureSlots(momentCount: number): CaptureSlot[] {
 }
 
 export function captureSlotLabel(slot: CaptureSlot): string {
-  if (slot === "start") return "START";
-  if (slot === "end") return "END";
+  if (slot === "start") return "開始";
+  if (slot === "end") return "終了";
   const index = momentIndex(slot) ?? 1;
-  return `MOMENT ${String(index).padStart(2, "0")}`;
+  return `途中 ${String(index).padStart(2, "0")}`;
 }
 
 export function isLiveCaptureSlot(slot: CaptureSlot): boolean {

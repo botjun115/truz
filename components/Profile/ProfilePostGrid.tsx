@@ -22,14 +22,14 @@ export function ProfilePostGrid({ items, onSelect }: ProfilePostGridProps) {
     return (
       <div className="flex flex-col items-center gap-3 py-16 text-center">
         <ImageIcon size={30} className="text-faint" strokeWidth={1.6} />
-        <p className="text-sm text-soft">No posts yet.</p>
-        <p className="text-xs text-faint">Complete a quest to see it here.</p>
+        <p className="text-sm text-soft">まだ投稿がありません。</p>
+        <p className="text-xs text-faint">クエストを完了すると、ここに表示されます。</p>
       </div>
     );
   }
 
   return (
-    <div className="grid grid-cols-3 gap-1">
+    <div className="grid grid-cols-3 gap-1.5">
       {items.map((item) => (
         <button
           key={item.id}
@@ -43,7 +43,7 @@ export function ProfilePostGrid({ items, onSelect }: ProfilePostGridProps) {
               <span className="relative h-full w-full">
                 <img
                   src={item.startUri}
-                  alt={`${item.label} START`}
+                  alt={`${item.label} 開始`}
                   className="h-full w-full object-cover"
                 />
                 {item.startDate ? (
@@ -55,7 +55,7 @@ export function ProfilePostGrid({ items, onSelect }: ProfilePostGridProps) {
               <span className="relative h-full w-full">
                 <img
                   src={item.endUri}
-                  alt={`${item.label} END`}
+                  alt={`${item.label} 終了`}
                   className="h-full w-full object-cover"
                 />
                 {item.endDate ? (

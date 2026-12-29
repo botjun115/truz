@@ -45,7 +45,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 function toUser(uid: string): User {
   return {
     id: uid,
-    displayName: "You",
+    displayName: "あなた",
     avatarUrl: null,
     createdAt: Date.now(),
   };
@@ -56,7 +56,7 @@ function authErrorMessage(error: unknown): string {
   if (code === "auth/operation-not-allowed") {
     return "匿名ログインが無効です。FirebaseコンソールのAuthenticationで匿名ログインを有効にしてください。課金は不要です。";
   }
-  return `ログインできません (${code})`;
+  return "ログインできませんでした。";
 }
 
 function readGoogleEmail(firebaseUser: FirebaseUser | null): string | null {

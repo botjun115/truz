@@ -47,7 +47,7 @@ function readComment(
   const author =
     typeof data.authorName === "string" && data.authorName.trim()
       ? data.authorName
-      : "You";
+      : "あなた";
 
   return { id, author, text: data.text };
 }
@@ -55,7 +55,7 @@ function readComment(
 function commentErrorMessage(error: unknown, action: "read" | "write"): string {
   const code = error instanceof FirebaseError ? error.code : "unknown";
   const verb = action === "read" ? "読み取れません" : "保存できません";
-  return `コメントを${verb} (${code})`;
+  return `コメントを${verb}。`;
 }
 
 export function usePostComments(postId: string): UsePostCommentsResult {
@@ -101,14 +101,14 @@ export function usePostComments(postId: string): UsePostCommentsResult {
     if (!trimmed || submitting) return;
     if (status !== "authenticated" || !user) {
       setError("ログインしていないためコメントを保存できません。");
-      throw new Error("Not signed in.");
+      throw new Error("ログインしていないためコメントを保存できません。");
     }
 
     setSubmitting(true);
 
     try {
       const profile = loadProfile();
-      const authorName = (profile.name.trim() || "You").slice(0, AUTHOR_NAME_MAX_LENGTH);
+      const authorName = (profile.name.trim() || "あなた").slice(0, AUTHOR_NAME_MAX_LENGTH);
       await claimProfileName(db, authorName, user.id);
       const commentRef = await addDoc(commentsCollection(postId), {
         authorId: user.id,

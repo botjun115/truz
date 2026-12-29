@@ -13,7 +13,7 @@ export function Header({ title, brand = false, backHref, right }: HeaderProps) {
   return (
     <header className="sticky top-0 z-10 flex h-16 items-center gap-2 border-b border-line bg-bg px-5">
       {backHref ? (
-        <Link href={backHref} aria-label="Back" className="-ml-2 p-2 text-ink">
+        <Link href={backHref} aria-label="戻る" className="-ml-2 p-2 text-ink">
           <ChevronLeft size={20} />
         </Link>
       ) : null}

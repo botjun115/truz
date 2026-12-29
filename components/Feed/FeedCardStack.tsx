@@ -275,7 +275,7 @@ export function FeedCardStack({
             {showAdd ? (
               <button
                 type="button"
-                aria-label="Add moment"
+                aria-label="途中写真を追加"
                 disabled={!canAdd}
                 onPointerDown={(event) => event.stopPropagation()}
                 onPointerUp={(event) => event.stopPropagation()}
@@ -291,7 +291,7 @@ export function FeedCardStack({
             {showStop ? (
               <button
                 type="button"
-                aria-label="STOP"
+                aria-label="終了"
                 onPointerDown={(event) => event.stopPropagation()}
                 onPointerUp={(event) => event.stopPropagation()}
                 onClick={(event) => {
@@ -301,7 +301,7 @@ export function FeedCardStack({
                 className="flex h-9 items-center justify-center gap-1.5 rounded-full bg-ink px-3 text-bg"
               >
                 <Square size={12} fill="currentColor" strokeWidth={0} />
-                <span className="font-mono text-[11px] font-bold tracking-wider">STOP</span>
+                <span className="font-mono text-[11px] font-bold tracking-wider">終了</span>
               </button>
             ) : null}
           </div>

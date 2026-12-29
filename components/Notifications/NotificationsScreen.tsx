@@ -129,7 +129,7 @@ export function NotificationsScreen() {
   return (
     <div className="page-shell">
       <Header
-        title="Notifications"
+        title="通知"
         right={
           notifications.length > 0 ? (
             <button
@@ -204,7 +204,7 @@ export function NotificationsScreen() {
                           </span>
                         ) : null}
                         <span className="mt-1 block text-[11px] text-faint">
-                          {notification.createdAt ? formatTimeAgo(notification.createdAt) : "now"}
+                          {notification.createdAt ? formatTimeAgo(notification.createdAt) : "たった今"}
                         </span>
                       </span>
                     </button>

@@ -31,7 +31,7 @@ export function ActiveQuestCard({
           <div className="mb-1 flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
             <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent">
-              Active
+              進行中
             </span>
           </div>
           <p className="truncate text-sm font-bold text-ink">{quest.questName}</p>
@@ -43,7 +43,7 @@ export function ActiveQuestCard({
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
-            aria-label="Add moment"
+            aria-label="途中写真を追加"
             disabled={!canAddMoment}
             onClick={() => {
               if (canAddMoment) onAddMoment?.();
@@ -56,11 +56,11 @@ export function ActiveQuestCard({
             type="button"
             onClick={onEnd}
             whileTap={{ scale: 0.9 }}
-            aria-label="STOP"
+            aria-label="終了"
             className="flex h-9 items-center justify-center gap-1.5 rounded-full bg-ink px-3 text-bg"
           >
             <Square size={12} fill="currentColor" strokeWidth={0} />
-            <span className="font-mono text-[11px] font-bold tracking-wider">STOP</span>
+            <span className="font-mono text-[11px] font-bold tracking-wider">終了</span>
           </motion.button>
         </div>
       </div>

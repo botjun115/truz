@@ -38,7 +38,7 @@ export function Modal({ open, onClose, title, children }: ModalProps) {
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close"
+                aria-label="閉じる"
                 className="ml-auto flex h-11 w-11 items-center justify-center text-ink"
               >
                 <X size={18} />

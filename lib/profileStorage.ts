@@ -5,7 +5,7 @@ const UID_KEY = "truz-profile-uid-v1";
 
 export const DEFAULT_PROFILE: UserProfile = {
   id: "user_me",
-  name: "You",
+  name: "あなた",
   bio: "",
   avatarDataUrl: null,
   coverDataUrl: null,
@@ -26,6 +26,9 @@ function isUserProfile(value: unknown): value is UserProfile {
       p.avatarPublicUrl === null ||
       typeof p.avatarPublicUrl === "string") &&
     (p.coverDataUrl === null || typeof p.coverDataUrl === "string") &&
+    (p.coverPublicUrl === undefined ||
+      p.coverPublicUrl === null ||
+      typeof p.coverPublicUrl === "string") &&
     typeof p.isPrivate === "boolean" &&
     (p.theme === "dark" || p.theme === "light" || p.theme === "system") 
     

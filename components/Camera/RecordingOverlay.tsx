@@ -19,7 +19,7 @@ export function RecordingOverlay({ visible }: RecordingOverlayProps) {
           transition={{ duration: 0.9, repeat: Infinity }}
           className="h-2.5 w-2.5 rounded-full bg-danger"
         />
-        <span className="font-mono text-xs font-semibold text-white">REC {seconds}s</span>
+        <span className="font-mono text-xs font-semibold text-white">録画 {seconds}秒</span>
       </div>
       <div className="absolute inset-x-0 bottom-0 z-20 h-1 bg-white/15">
         <motion.div

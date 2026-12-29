@@ -28,8 +28,8 @@ export function FollowRequests() {
 
   return (
     <section className="mt-6 px-5">
-      <h2 className="mb-3 font-mono text-xs font-semibold uppercase tracking-widest text-soft">
-        Follow requests
+      <h2 className="mb-3 text-sm font-semibold text-ink">
+        フォローリクエスト
       </h2>
       <ul className="space-y-2">
         {requests.map((request) => (
@@ -45,7 +45,7 @@ export function FollowRequests() {
                 onClick={() => void run(request.fromId, "approve")}
                 className="rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-bg"
               >
-                Approve
+                承認
               </button>
               <button
                 type="button"
@@ -53,7 +53,7 @@ export function FollowRequests() {
                 onClick={() => void run(request.fromId, "deny")}
                 className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink"
               >
-                Deny
+                拒否
               </button>
             </div>
           </li>

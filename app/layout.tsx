@@ -14,7 +14,7 @@ const plexMono = IBM_Plex_Mono({
 const SITE_URL = "https://truz.dev";
 const SITE_TITLE = "Truz（トゥルーズ）｜努力と挑戦を記録・共有するSNS";
 const SITE_DESCRIPTION =
-  "Truzは、努力を記録するSNSです。加工なしで挑戦をSTARTからENDまで残し、日々の努力を共有できます。";
+  "Truzは、努力を記録するSNSです。加工なしで挑戦を開始から終了まで残し、日々の努力を共有できます。";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

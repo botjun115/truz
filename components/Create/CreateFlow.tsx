@@ -200,7 +200,7 @@ export function CreateFlow() {
         activeQuest.id !== flow.endingQuestId ||
         !startPhotoUrl.startsWith("https://")
       ) {
-        throw new Error("START写真が見つからないため投稿できません。");
+        throw new Error("開始写真が見つからないため投稿できません。");
       }
 
       const endUrl =
@@ -212,7 +212,7 @@ export function CreateFlow() {
         0,
         Math.round((photo.createdAt || Date.now()) - activeQuest.startTimestamp),
       );
-      const authorName = (profile.name.trim() || "You").slice(0, AUTHOR_NAME_MAX_LENGTH);
+      const authorName = (profile.name.trim() || "あなた").slice(0, AUTHOR_NAME_MAX_LENGTH);
       if (!user) {
         throw new Error("ログインしていないため写真を保存できません。");
       }
@@ -283,7 +283,7 @@ export function CreateFlow() {
             const datedCode = datedError instanceof FirebaseError ? datedError.code : "unknown";
             if (datedCode !== "permission-denied") {
               console.error("[TRUZ] quest firestore save failed:", { code: datedCode, error: datedError });
-              throw new Error(`END投稿を保存できません (${datedCode})`);
+              throw new Error("終了投稿を保存できませんでした。");
             }
             try {
               await saveQuestFeedPost(db, {
@@ -299,7 +299,7 @@ export function CreateFlow() {
               const momentCode = momentError instanceof FirebaseError ? momentError.code : "unknown";
               if (momentCode !== "permission-denied") {
                 console.error("[TRUZ] quest firestore save failed:", { code: momentCode, error: momentError });
-                throw new Error(`END投稿を保存できません (${momentCode})`);
+                throw new Error("終了投稿を保存できませんでした。");
               }
               try {
                 await saveQuestFeedPost(db, {
@@ -315,8 +315,8 @@ export function CreateFlow() {
                 console.error("[TRUZ] quest firestore save failed:", { code: retryCode, error: retryError });
                 throw new Error(
                   retryCode === "permission-denied"
-                    ? "END投稿を保存できません (permission-denied)。ログイン済みの本人による作成がルールで許可されていません。"
-                    : `END投稿を保存できません (${retryCode})`,
+                    ? "終了投稿を保存できません。ログイン済みの本人による作成が許可されていません。"
+                    : "終了投稿を保存できませんでした。",
                 );
               }
             }
@@ -325,8 +325,8 @@ export function CreateFlow() {
           console.error("[TRUZ] quest firestore save failed:", { code, error });
           throw new Error(
             code === "permission-denied"
-              ? "END投稿を保存できません (permission-denied)。ログイン済みの本人による作成がルールで許可されていません。"
-              : `END投稿を保存できません (${code})`,
+              ? "終了投稿を保存できません。ログイン済みの本人による作成が許可されていません。"
+              : "終了投稿を保存できませんでした。",
           );
         }
       }
@@ -342,10 +342,10 @@ export function CreateFlow() {
       setSharedQuestName(postedQuestName);
       setShareOpen(true);
     } catch (error) {
-      const step = flow.mode === "end" ? "END" : "START";
+      const step = flow.mode === "end" ? "終了" : "開始";
       const rawMessage =
         error instanceof Error ? error.message : "写真を保存できませんでした。";
-      const message = rawMessage.startsWith("START") || rawMessage.startsWith("END")
+      const message = rawMessage.startsWith("開始") || rawMessage.startsWith("終了")
         ? rawMessage
         : `${step}写真の保存に失敗しました。${rawMessage}`;
       console.error("[TRUZ] quest photo save failed:", {
@@ -411,7 +411,7 @@ export function CreateFlow() {
           {uploading ? (
             <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60">
               <p className="font-mono text-sm tracking-wider text-white">
-                Uploading…
+                アップロード中…
               </p>
             </div>
           ) : null}

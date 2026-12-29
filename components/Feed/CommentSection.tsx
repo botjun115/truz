@@ -55,7 +55,7 @@ export function CommentSection({ comments, onAddComment, currentUserName }: Comm
           onKeyDown={(event) => {
             if (event.key === "Enter" && canPost) submit();
           }}
-          placeholder={currentUserName ? `Comment as ${currentUserName}…` : "Add a comment…"}
+          placeholder={currentUserName ? `${currentUserName}としてコメント` : "コメントを追加"}
           className="h-10 flex-1 rounded-control border border-line bg-surface-2 px-3 text-sm text-ink outline-none placeholder:text-faint"
         />
         <button
@@ -64,7 +64,7 @@ export function CommentSection({ comments, onAddComment, currentUserName }: Comm
           disabled={!canPost}
           className="h-10 shrink-0 rounded-control bg-ink px-4 text-sm font-semibold text-bg disabled:opacity-40"
         >
-          Post
+          投稿
         </button>
       </div>
     </div>

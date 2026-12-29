@@ -16,7 +16,7 @@ export function ThemeToggle() {
           theme === "light" ? "border-ink" : "border-line"
         } bg-white text-[#111111]`}
       >
-        <Sun size={16} /> Light
+        <Sun size={16} /> ライト
       </button>
       <button
         type="button"
@@ -26,7 +26,7 @@ export function ThemeToggle() {
           theme === "dark" ? "border-ink" : "border-line"
         } bg-[#111111] text-[#f4f4f4]`}
       >
-        <Moon size={16} /> Shadow
+        <Moon size={16} /> ダーク
       </button>
     </div>
   );

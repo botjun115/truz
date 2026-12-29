@@ -53,8 +53,8 @@ export function useFeedPosts(): UseFeedPostsResult {
         setLoading(false);
         setError(
           code === "permission-denied"
-            ? "投稿を読み取れません (permission-denied)。ログイン済みユーザーへの読み取りがルールで許可されていません。"
-            : `投稿を読み取れません (${code})`,
+            ? "投稿を読み取れません。ログイン済みユーザーへの読み取りが許可されていません。"
+            : "投稿を読み取れませんでした。",
         );
       },
     );

@@ -25,7 +25,7 @@ export interface PushClientState {
 
 export async function registerPushServiceWorker(): Promise<ServiceWorkerRegistration> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
-    throw new PushClientError("このブラウザはService Workerに対応していません。");
+    throw new PushClientError("このブラウザは通知の受け取りに対応していません。");
   }
   return navigator.serviceWorker.register(SW_URL, { scope: SW_SCOPE });
 }
@@ -46,7 +46,7 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 async function readIdToken(): Promise<string> {
   const user = auth.currentUser;
   if (!user) {
-    throw new PushClientError("ログインしていないため、Push通知を設定できません。");
+    throw new PushClientError("ログインしていないため、プッシュ通知を設定できません。");
   }
   return user.getIdToken();
 }
@@ -94,7 +94,7 @@ async function saveSubscriptionOnServer(subscription: PushSubscription): Promise
     throw new PushClientError(
       await readErrorMessage(
         response,
-        "購読情報を保存できませんでした。Push通知は有効にしていません。",
+        "購読情報を保存できませんでした。プッシュ通知は有効にしていません。",
       ),
     );
   }
@@ -140,18 +140,18 @@ export async function readPushClientState(): Promise<PushClientState> {
     }
   }
 
-  let statusLabel = "Push通知はオフです。";
+  let statusLabel = "プッシュ通知はオフです。";
   if (!support.supported) {
     statusLabel = support.message;
   } else if (!vapidConfigured) {
-    statusLabel = "Push通知の公開鍵が設定されていません。";
+    statusLabel = "プッシュ通知の公開鍵が設定されていません。";
   } else if (permission === "denied") {
     statusLabel = "通知が拒否されています。ブラウザの設定から変更できます。";
   } else if (browserSubscribed && savedOnServer) {
-    statusLabel = "Push通知はオンです。";
+    statusLabel = "プッシュ通知はオンです。";
   } else if (browserSubscribed) {
     statusLabel =
-      "ブラウザでは購読されていますが、サーバー保存が完了していないためPush通知はオフです。";
+      "ブラウザでは購読されていますが、サーバー保存が完了していないためプッシュ通知はオフです。";
   } else if (permission === "granted") {
     statusLabel = "通知は許可されていますが、Push購読はまだ完了していません。";
   }
@@ -175,7 +175,7 @@ export async function subscribeToPushNotifications(): Promise<void> {
 
   const vapidPublicKey = readVapidPublicKey();
   if (!vapidPublicKey) {
-    throw new PushClientError("Push通知の公開鍵が設定されていません。");
+    throw new PushClientError("プッシュ通知の公開鍵が設定されていません。");
   }
 
   const permission = await Notification.requestPermission();
@@ -183,7 +183,7 @@ export async function subscribeToPushNotifications(): Promise<void> {
     throw new PushClientError(
       permission === "denied"
         ? "通知が拒否されています。ブラウザの設定から変更できます。"
-        : "通知が許可されなかったため、Push通知は有効にしていません。",
+        : "通知が許可されなかったため、プッシュ通知は有効にしていません。",
     );
   }
 
@@ -202,10 +202,10 @@ export async function subscribeToPushNotifications(): Promise<void> {
       const message = error instanceof Error ? error.message : "";
       if (message.includes("push service not available") || message.includes("push service error")) {
         throw new PushClientError(
-          "このブラウザではPushサービスを利用できません。AndroidではChrome、iPhoneではホーム画面に追加したTruzで許可してください。",
+          "このブラウザではプッシュ通知を利用できません。AndroidではChrome、iPhoneではホーム画面に追加したTruzで許可してください。",
         );
       }
-      throw new PushClientError("Push購読を登録できませんでした。");
+      throw new PushClientError("プッシュ通知を登録できませんでした。");
     }
   }
 

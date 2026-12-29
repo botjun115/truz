@@ -4,17 +4,17 @@ import { EmptyState } from "@/components/Feedback/EmptyState";
 import { Header } from "@/components/Header/Header";
 import { NavigationBar } from "@/components/Navigation/NavigationBar";
 
-export const metadata: Metadata = { title: "Quest" };
+export const metadata: Metadata = { title: "クエスト" };
 
 export default function QuestPage() {
   return (
     <div className="page-shell">
-      <Header title="Quest" />
+      <Header title="クエスト" />
       <main className="page-content">
         <EmptyState
           icon={<Flag size={32} strokeWidth={1.6} />}
-          title="No quest selected."
-          description="Quests appear in your feed once recorded."
+          title="クエストが選ばれていません。"
+          description="記録したクエストはフィードに表示されます。"
         />
       </main>
       <NavigationBar />

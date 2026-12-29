@@ -33,10 +33,24 @@ export function resolveOwnAvatarUrl(profile: {
   return profile.avatarPublicUrl ?? profile.avatarDataUrl;
 }
 
+export function resolveOwnCoverUrl(profile: {
+  coverDataUrl: string | null;
+  coverPublicUrl?: string | null;
+}): string | null {
+  if (profile.coverDataUrl?.startsWith("data:")) return profile.coverDataUrl;
+  return profile.coverPublicUrl ?? profile.coverDataUrl;
+}
+
 export async function loadUserAvatar(db: Firestore, uid: string): Promise<string | null> {
   const snapshot = await getDoc(doc(db, COLLECTIONS.users, uid));
   if (!snapshot.exists()) return null;
   return readPublicAvatarUrl(snapshot.data().avatarUrl);
+}
+
+export async function loadUserCover(db: Firestore, uid: string): Promise<string | null> {
+  const snapshot = await getDoc(doc(db, COLLECTIONS.users, uid));
+  if (!snapshot.exists()) return null;
+  return readPublicAvatarUrl(snapshot.data().coverUrl);
 }
 
 export async function publishProfileAvatar(dataUrl: string, idToken: string): Promise<string> {
@@ -52,6 +66,10 @@ export async function publishProfileAvatar(dataUrl: string, idToken: string): Pr
 
 export async function saveUserAvatar(db: Firestore, uid: string, avatarUrl: string): Promise<void> {
   await setDoc(doc(db, COLLECTIONS.users, uid), { avatarUrl }, { merge: true });
+}
+
+export async function saveUserCover(db: Firestore, uid: string, coverUrl: string): Promise<void> {
+  await setDoc(doc(db, COLLECTIONS.users, uid), { coverUrl }, { merge: true });
 }
 
 export async function loadAuthorAvatars(

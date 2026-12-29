@@ -16,11 +16,11 @@ export default function HomePage() {
           emptyState={
             <EmptyState
               icon={<Mountain size={36} strokeWidth={1.6} />}
-              title="No quests yet."
-              description="Start your first quest."
+              title="まだクエストがありません。"
+              description="最初のクエストを始めましょう。"
               action={
                 <Link href={ROUTES.camera} className="btn-primary">
-                  Start Quest
+                  クエストを始める
                 </Link>
               }
             />

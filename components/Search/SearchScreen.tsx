@@ -60,14 +60,14 @@ export function SearchScreen() {
       const current = byId.get(post.authorId);
       if (current) {
         current.postCount += 1;
-        if (current.name === "User" && post.authorName.trim()) {
+        if (current.name === "ユーザー" && post.authorName.trim()) {
           current.name = post.authorName.trim();
         }
         continue;
       }
       byId.set(post.authorId, {
         id: post.authorId,
-        name: post.authorName.trim() || "User",
+        name: post.authorName.trim() || "ユーザー",
         postCount: 1,
       });
     }

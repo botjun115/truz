@@ -4,8 +4,8 @@ import { motion } from "framer-motion";
 import type { FeedTab } from "@/types/feed";
 
 const TABS: readonly { key: FeedTab; label: string }[] = [
-  { key: "following", label: "Following" },
-  { key: "forYou", label: "For You" },
+  { key: "following", label: "フォロー中" },
+  { key: "forYou", label: "おすすめ" },
 ];
 
 export interface FeedTabsProps {

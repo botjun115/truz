@@ -7,24 +7,24 @@ import { Heatmap } from "@/components/Profile/Heatmap";
 import { ProfileBanner } from "@/components/Profile/ProfileBanner";
 import { HEATMAP_WEEKS } from "@/constants/config";
 
-export const metadata: Metadata = { title: "Profile" };
+export const metadata: Metadata = { title: "プロフィール" };
 
 export default function ProfilePage() {
   const emptyHeatmap = Array.from({ length: HEATMAP_WEEKS * 7 }, () => 0);
 
   return (
     <div className="page-shell">
-      <Header title="Profile" />
+      <Header title="プロフィール" />
       <main className="page-content flex flex-col gap-6">
         <ProfileBanner />
         <section className="flex flex-col gap-3">
-          <h2 className="font-display text-sm font-semibold">Consistency</h2>
+          <h2 className="font-display text-sm font-semibold">継続状況</h2>
           <Heatmap values={emptyHeatmap} />
         </section>
         <EmptyState
           icon={<ImageOff size={28} strokeWidth={1.6} />}
-          title="No efforts yet."
-          description="Completed quests will appear here."
+          title="まだ記録がありません。"
+          description="完了したクエストがここに表示されます。"
         />
       </main>
       <NavigationBar />

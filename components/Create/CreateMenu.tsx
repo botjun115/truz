@@ -24,7 +24,7 @@ export function CreateMenu({
         >
           <button
             type="button"
-            aria-label="Close"
+            aria-label="閉じる"
             onClick={onClose}
             className="absolute inset-0 bg-black/50"
           />

@@ -25,7 +25,7 @@ function LiveBadge() {
     <span className="absolute left-2 top-2 z-10 flex items-center gap-1 rounded-full bg-black/70 px-1.5 py-0.5">
       <span className="h-1.5 w-1.5 rounded-full bg-[#00ff66]" />
       <span className="font-mono text-[9px] font-semibold tracking-[0.14em] text-[#00ff66]">
-        LIVE
+        ライブ
       </span>
     </span>
   );

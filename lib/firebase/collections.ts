@@ -6,6 +6,7 @@ export const COLLECTIONS = {
   follows: "follows",
   followRequests: "followRequests",
   likes: "likes",
+  profileShares: "profileShares",
 } as const;
 
 export type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];
