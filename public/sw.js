@@ -60,6 +60,7 @@ self.addEventListener("push", (event) => {
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
       tag,
+      vibrate: [70, 40, 70],
       data: { url },
     }),
   );

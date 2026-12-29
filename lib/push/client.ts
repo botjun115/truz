@@ -1,4 +1,5 @@
 import { auth } from "@/lib/firebase/firebase";
+import { unlockNotificationSound } from "@/lib/notificationSound";
 import { readPushSupport, readNotificationPermission } from "@/lib/push/support";
 import { readVapidPublicKey, vapidPublicKeyToUint8Array } from "@/lib/push/vapid";
 
@@ -259,6 +260,7 @@ export function bindAutomaticPushEnable(): () => void {
   if (typeof window === "undefined") return () => undefined;
 
   const onGesture = () => {
+    unlockNotificationSound();
     void enablePushAutomatically();
   };
 

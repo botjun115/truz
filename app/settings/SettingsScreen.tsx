@@ -219,7 +219,7 @@ export function SettingsScreen() {
           <div>
             <SectionLabel>通知音</SectionLabel>
             <p className="mt-1 text-xs text-faint">
-              コメント、いいね、フォローが届いたときに音を鳴らします。
+              コメント、いいね、フォローが届いたときに音とバイブで知らせます。
             </p>
           </div>
           <button
