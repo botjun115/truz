@@ -86,6 +86,17 @@ export function hasStoredProfile(): boolean {
   return readRawProfile(readBoundUid()) !== null;
 }
 
+export function clearDeletedAccountStorage(uid: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(scopedKey(uid));
+    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(UID_KEY);
+  } catch {
+    // Ignore storage access errors; the next session starts from defaults.
+  }
+}
+
 export function loadProfile(): UserProfile {
   if (typeof window === "undefined") return DEFAULT_PROFILE;
   try {

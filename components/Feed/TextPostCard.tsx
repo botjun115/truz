@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Heart, MessageCircle } from "lucide-react";
 import { ShareButton } from "@/components/Share/ShareButton";
+import { PostMoreMenu } from "@/components/Feed/PostMoreMenu";
 import { postSharePayload } from "@/lib/share";
 import { ZoomablePhoto } from "@/components/Media/PhotoLightbox";
 import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
@@ -157,6 +158,12 @@ export function TextPostCard({
             authorName: post.authorName,
             text: post.text,
           })}
+          size={22}
+          className="text-ink/80 dark:text-white/75"
+        />
+        <PostMoreMenu
+          postId={post.id}
+          authorId={post.authorId}
           size={22}
           className="text-ink/80 dark:text-white/75"
         />

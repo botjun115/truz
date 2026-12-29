@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FollowButton } from "@/components/Profile/FollowButton";
 import { FollowRequests } from "@/components/Profile/FollowRequests";
-import { PrivateArchive } from "@/components/Profile/PrivateArchive";
 import { ProfileHeader } from "@/components/Profile/ProfileHeader";
 import { ProfilePostGrid } from "@/components/Profile/ProfilePostGrid";
 import { SponsoredSlot } from "@/components/Profile/SponsoredSlot";
@@ -31,7 +30,6 @@ import { formatPhotoDate } from "@/utils/time";
 /**
  * 自分のプロフィール画面。
  * 共有写真は Firestore の photoUrl を既存の投稿グリッドで表示する。
- * Private Archive は端末内のまま。
  */
 export function ProfileScreen({ userId }: { userId?: string }) {
   const { profile, hydrated } = useUserProfile();
@@ -207,6 +205,10 @@ export function ProfileScreen({ userId }: { userId?: string }) {
           }
         />
 
+        <div className="mt-4 px-5">
+          <SponsoredSlot />
+        </div>
+
         {isOwnProfile || !userId ? <FollowRequests /> : null}
 
         <div className="mt-6 px-5">
@@ -230,16 +232,6 @@ export function ProfileScreen({ userId }: { userId?: string }) {
               }}
             />
           ) : null}
-        </div>
-
-        {isOwnProfile || !userId ? (
-          <div className="mt-8 px-5">
-            <PrivateArchive />
-          </div>
-        ) : null}
-
-        <div className="mt-8 px-5">
-          <SponsoredSlot />
         </div>
       </main>
       <NavigationBar />

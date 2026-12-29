@@ -266,7 +266,7 @@ export function OnboardingScreen({
             {step === "cover" ? (
               <>
                 <h1 className="mt-8 font-display text-2xl font-semibold text-ink">背景を設定</h1>
-                <p className="mt-2 text-sm text-soft">任意です。あとから設定画面でも変えられます。</p>
+                <p className="mt-2 text-sm text-soft">任意です。あとからプロフィールを編集でも変えられます。</p>
                 <button
                   type="button"
                   onClick={() => coverInputRef.current?.click()}

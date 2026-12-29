@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Heart, MessageCircle } from "lucide-react";
 import { ShareButton } from "@/components/Share/ShareButton";
+import { PostMoreMenu } from "@/components/Feed/PostMoreMenu";
 import { postSharePayload } from "@/lib/share";
 import { FeedCardStack } from "@/components/Feed/FeedCardStack";
 import { PhotoLightbox, VideoLightbox, ZoomablePhoto } from "@/components/Media/PhotoLightbox";
@@ -625,6 +626,15 @@ export function FeedCard({
           size={28}
           className="text-ink/75 dark:text-white/75"
         />
+
+        {item.author?.id ? (
+          <PostMoreMenu
+            postId={item.id}
+            authorId={item.author.id}
+            size={28}
+            className="text-ink/75 dark:text-white/75"
+          />
+        ) : null}
       </div>
 
       <p className="mt-4 text-[17px] leading-6">

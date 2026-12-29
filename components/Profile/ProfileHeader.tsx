@@ -161,7 +161,7 @@ export function ProfileHeader({
         {isOwnProfile ? (
           <button
             type="button"
-            onClick={() => router.push(ROUTES.settings)}
+            onClick={() => router.push(ROUTES.editProfile)}
             className="mt-4 flex h-11 w-full items-center justify-center rounded-control border border-line bg-surface text-sm font-semibold text-ink"
           >
             プロフィールを編集

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { ShareButton } from "@/components/Share/ShareButton";
+import { PostMoreMenu } from "@/components/Feed/PostMoreMenu";
 import { postSharePayload } from "@/lib/share";
 import { FeedCard } from "@/components/Cards/FeedCard";
 import { TextPostCard } from "@/components/Feed/TextPostCard";
@@ -149,7 +150,7 @@ export function PostScreen({ postId }: { postId: string }) {
         </button>
         <h1 className="font-display text-lg font-semibold text-ink">投稿</h1>
         {post && canView ? (
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center">
             <ShareButton
               payload={postSharePayload({
                 postId: post.id,
@@ -158,6 +159,13 @@ export function PostScreen({ postId }: { postId: string }) {
               })}
               size={20}
               className="p-2 text-ink"
+            />
+            <PostMoreMenu
+              postId={post.id}
+              authorId={post.authorId}
+              size={20}
+              className="p-2 text-ink"
+              onDeleted={() => router.push(ROUTES.profile)}
             />
           </div>
         ) : null}

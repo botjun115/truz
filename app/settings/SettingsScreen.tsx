@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Upload } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronLeft } from "lucide-react";
+import { deleteOwnAccount } from "@/lib/accountDelete";
 import {
   isNotificationSoundEnabled,
   setNotificationSoundEnabled,
@@ -15,29 +17,12 @@ import {
   type PushClientState,
 } from "@/lib/push/client";
 import { NavigationBar } from "@/components/Navigation/NavigationBar";
-import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
 import { useAuth } from "@/context/AuthContext";
 import { applyTheme, useUserProfile } from "@/hooks/useUserProfile";
-import { auth, db } from "@/lib/firebase/firebase";
-import { imageFileToResizedDataUrl } from "@/lib/imageFile";
+import { db } from "@/lib/firebase/firebase";
 import { saveUserPrivacy } from "@/lib/privacy";
-import {
-  publishProfileAvatar,
-  resolveOwnAvatarUrl,
-  saveUserAvatar,
-  saveUserCover,
-} from "@/lib/publicAvatar";
-import {
-  NAME_CHECK_FAILED_MESSAGE,
-  claimProfileName,
-  isUsableProfileName,
-} from "@/lib/uniqueName";
 import type { ProfileThemePreference } from "@/types/profile";
 
-const NAME_MAX = 30;
-const BIO_MAX = 120;
-const AVATAR_MAX_PX = 256;
-const COVER_MAX_PX = 720;
 const THEMES: readonly ProfileThemePreference[] = ["dark", "light", "system"];
 
 /**
@@ -49,13 +34,7 @@ export function SettingsScreen() {
   const { profile, hydrated, update } = useUserProfile();
   const { user, accountEmail, isAnonymous, signUpWithEmail } = useAuth();
   const router = useRouter();
-  const avatarInputRef = useRef<HTMLInputElement | null>(null);
-  const coverInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [name, setName] = useState("");
-  const [bio, setBio] = useState("");
-  const [avatarDataUrl, setAvatarDataUrl] = useState<string | null>(null);
-  const [coverDataUrl, setCoverDataUrl] = useState<string | null>(null);
   const [isPrivate, setIsPrivate] = useState(false);
   const [notificationSound, setNotificationSound] = useState(true);
   const [theme, setThemeState] = useState<ProfileThemePreference>("dark");
@@ -71,6 +50,9 @@ export function SettingsScreen() {
   const [linkingEmail, setLinkingEmail] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
   const [linkNotice, setLinkNotice] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     setNotificationSound(isNotificationSoundEnabled());
@@ -105,10 +87,6 @@ export function SettingsScreen() {
 
   useEffect(() => {
     if (!hydrated || loaded) return;
-    setName(profile.name);
-    setBio(profile.bio);
-    setAvatarDataUrl(profile.avatarDataUrl);
-    setCoverDataUrl(profile.coverDataUrl);
     setIsPrivate(profile.isPrivate);
     setThemeState(profile.theme);
     setLoaded(true);
@@ -146,24 +124,6 @@ export function SettingsScreen() {
       );
     } finally {
       setLinkingEmail(false);
-    }
-  };
-
-  const handleAvatar = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      setAvatarDataUrl(await imageFileToResizedDataUrl(file, AVATAR_MAX_PX));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "画像の読み込みに失敗しました。");
-    }
-  };
-
-  const handleCover = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      setCoverDataUrl(await imageFileToResizedDataUrl(file, COVER_MAX_PX));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "画像の読み込みに失敗しました。");
     }
   };
 
@@ -210,43 +170,19 @@ export function SettingsScreen() {
   };
 
   const handleSave = async () => {
-    const trimmedName = name.trim();
-    if (trimmedName.length === 0) {
-      setError("名前を入力してください。");
-      return;
-    }
-    if (!isUsableProfileName(trimmedName)) {
-      setError("この名前は使えません。");
-      return;
-    }
     if (!user) {
       setError("ログインしていないため、公開設定を保存できません。");
       return;
     }
     setSaving(true);
     setError(null);
-    try {
-      await claimProfileName(db, trimmedName, user.id);
-    } catch (nameError) {
-      setSaving(false);
-      setError(nameError instanceof Error ? nameError.message : NAME_CHECK_FAILED_MESSAGE);
-      return;
-    }
-    const avatarChanged = avatarDataUrl !== profile.avatarDataUrl;
-    const coverChanged = coverDataUrl !== profile.coverDataUrl;
     const ok = update({
-      name: trimmedName.slice(0, NAME_MAX),
-      bio: bio.slice(0, BIO_MAX),
-      avatarDataUrl,
-      avatarPublicUrl: avatarChanged ? null : (profile.avatarPublicUrl ?? null),
-      coverDataUrl,
-      coverPublicUrl: coverChanged ? null : (profile.coverPublicUrl ?? null),
       isPrivate,
       theme,
     });
     if (!ok) {
       setSaving(false);
-      setError("保存容量が上限を超えました。画像を小さいものに変えてお試しください。");
+      setError("設定を保存できませんでした。");
       return;
     }
     try {
@@ -261,53 +197,25 @@ export function SettingsScreen() {
       setSaving(false);
       return;
     }
-    const needsPublish =
-      Boolean(avatarDataUrl?.startsWith("data:")) &&
-      (avatarChanged || !profile.avatarPublicUrl);
-    if (needsPublish && avatarDataUrl) {
-      try {
-        const currentUser = auth.currentUser;
-        if (!currentUser || !user) {
-          throw new Error("ログインしていないため、プロフィール画像を公開できません。");
-        }
-        const avatarUrl = await publishProfileAvatar(avatarDataUrl, await currentUser.getIdToken());
-        await saveUserAvatar(db, user.id, avatarUrl);
-        update({ avatarPublicUrl: avatarUrl });
-      } catch (saveError) {
-        setError(
-          saveError instanceof Error
-            ? saveError.message
-            : "プロフィール画像を公開できませんでした。",
-        );
-        setSaving(false);
-        return;
-      }
-    }
-    const needsCoverPublish =
-      Boolean(coverDataUrl?.startsWith("data:")) &&
-      (coverChanged || !profile.coverPublicUrl);
-    if (needsCoverPublish && coverDataUrl) {
-      try {
-        const currentUser = auth.currentUser;
-        if (!currentUser || !user) {
-          throw new Error("ログインしていないため、背景画像を公開できません。");
-        }
-        const coverUrl = await publishProfileAvatar(coverDataUrl, await currentUser.getIdToken());
-        await saveUserCover(db, user.id, coverUrl);
-        update({ coverPublicUrl: coverUrl });
-      } catch (saveError) {
-        setError(
-          saveError instanceof Error
-            ? saveError.message
-            : "背景画像を公開できませんでした。",
-        );
-        setSaving(false);
-        return;
-      }
-    }
     setSaving(false);
     setError(null);
     router.push("/profile");
+  };
+
+  const handleDeleteAccount = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteOwnAccount();
+    } catch (deleteAccountError) {
+      setDeleteError(
+        deleteAccountError instanceof Error
+          ? deleteAccountError.message
+          : "アカウントを削除できませんでした。",
+      );
+      setDeleting(false);
+    }
   };
 
   return (
@@ -380,81 +288,6 @@ export function SettingsScreen() {
               </button>
             </form>
           ) : null}
-        </section>
-
-        <section className="space-y-3">
-          <SectionLabel>プロフィール写真</SectionLabel>
-          <div className="flex items-center gap-4">
-            <ProfileAvatar
-              name={name}
-              avatarDataUrl={avatarDataUrl ?? resolveOwnAvatarUrl(profile)}
-              size={64}
-            />
-            <button
-              type="button"
-              onClick={() => avatarInputRef.current?.click()}
-              className="inline-flex items-center gap-2 rounded-control border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink"
-            >
-              <Upload size={16} /> 変更
-            </button>
-            <input
-              ref={avatarInputRef}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={(e) => handleAvatar(e.target.files?.[0])}
-            />
-          </div>
-        </section>
-
-        <section className="space-y-2">
-          <SectionLabel>名前</SectionLabel>
-          <input
-            value={name}
-            maxLength={NAME_MAX}
-            onChange={(e) => setName(e.target.value)}
-            className="h-11 w-full rounded-control border border-line bg-surface-2 px-3 text-sm text-ink outline-none"
-          />
-          <span className="text-[11px] text-faint">{name.length}/{NAME_MAX}</span>
-          <p className="text-xs text-faint">ほかの人と同じ名前は使えません。</p>
-        </section>
-
-        <section className="space-y-2">
-          <SectionLabel>自己紹介</SectionLabel>
-          <textarea
-            value={bio}
-            maxLength={BIO_MAX}
-            rows={3}
-            onChange={(e) => setBio(e.target.value)}
-            className="w-full resize-none rounded-control border border-line bg-surface-2 px-3 py-2 text-sm text-ink outline-none"
-          />
-          <span className="text-[11px] text-faint">{bio.length}/{BIO_MAX}</span>
-        </section>
-
-        <section className="space-y-3">
-          <SectionLabel>カバー画像</SectionLabel>
-          <div
-            className="h-24 w-full rounded-card border border-line bg-surface-2"
-            style={
-              coverDataUrl
-                ? { backgroundImage: `url(${coverDataUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
-                : undefined
-            }
-          />
-          <button
-            type="button"
-            onClick={() => coverInputRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-control border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink"
-          >
-            <Upload size={16} /> カバーを変更
-          </button>
-          <input
-            ref={coverInputRef}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={(e) => handleCover(e.target.files?.[0])}
-          />
         </section>
 
         <section className="flex items-center justify-between">
@@ -569,8 +402,79 @@ export function SettingsScreen() {
         >
           {saving ? "保存中…" : "変更を保存"}
         </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setDeleteError(null);
+            setDeleteOpen(true);
+          }}
+          className="w-full py-2 text-center text-sm text-[#ff3b30]"
+        >
+          アカウントを削除
+        </button>
       </main>
       <NavigationBar />
+
+      <AnimatePresence>
+        {deleteOpen ? (
+          <motion.div
+            className="fixed inset-0 z-[80] flex items-center justify-center px-6"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <motion.button
+              type="button"
+              aria-label="閉じる"
+              onClick={() => {
+                if (!deleting) setDeleteOpen(false);
+              }}
+              className="absolute inset-0 bg-black/55 backdrop-blur-md"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            />
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="本当に消しますか？"
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              className="relative w-full max-w-sm rounded-[24px] border border-line bg-surface px-5 py-6"
+            >
+              <h2 className="text-center font-display text-lg font-semibold text-ink">
+                本当に消しますか？
+              </h2>
+              <p className="mt-2 text-center text-sm leading-6 text-soft">
+                アカウントと投稿は元に戻せません。
+              </p>
+              {deleteError ? (
+                <p className="mt-3 text-center text-sm text-[#ff3b30]">{deleteError}</p>
+              ) : null}
+              <div className="mt-5 flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setDeleteOpen(false)}
+                  disabled={deleting}
+                  className="flex h-12 flex-1 items-center justify-center rounded-[16px] border border-line bg-surface text-sm font-semibold text-ink disabled:opacity-40"
+                >
+                  キャンセル
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteAccount()}
+                  disabled={deleting}
+                  className="flex h-12 flex-1 items-center justify-center text-sm text-[#ff3b30] disabled:opacity-40"
+                >
+                  {deleting ? "削除中…" : "削除"}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

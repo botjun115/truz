@@ -417,7 +417,8 @@ service cloud.firestore {
           || request.resource.data.endVideoUrl == resource.data.endVideoUrl
         );
 
-      allow delete: if false;
+      allow delete: if signedIn()
+        && resource.data.authorId == request.auth.uid;
     }
 
     match /feed/{postId}/comments/{commentId} {

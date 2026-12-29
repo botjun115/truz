@@ -12,17 +12,55 @@ const SOUND_TYPES: ReadonlySet<NotificationType> = new Set([
   "follow_accepted",
 ]);
 
-let audio: HTMLAudioElement | null = null;
+type AudioContextConstructor = typeof AudioContext;
+
+let audioContext: AudioContext | null = null;
+let soundBuffer: AudioBuffer | null = null;
+let loadPromise: Promise<AudioBuffer | null> | null = null;
+let currentSource: AudioBufferSourceNode | null = null;
 let unlocked = false;
 let primedUserId: string | null = null;
 const heardIds = new Set<string>();
 
-function getAudio(): HTMLAudioElement {
-  if (!audio) {
-    audio = new Audio(SOUND_SRC);
-    audio.preload = "auto";
+function getAudioContextConstructor(): AudioContextConstructor | null {
+  if (typeof window === "undefined") return null;
+  return window.AudioContext ?? (window as Window & { webkitAudioContext?: AudioContextConstructor }).webkitAudioContext ?? null;
+}
+
+function getAudioContext(): AudioContext | null {
+  const Ctor = getAudioContextConstructor();
+  if (!Ctor) return null;
+  if (!audioContext) audioContext = new Ctor();
+  return audioContext;
+}
+
+function clearMediaSession(): void {
+  if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+  try {
+    navigator.mediaSession.metadata = null;
+    navigator.mediaSession.playbackState = "none";
+  } catch {
+    // Ignore browsers that reject media session updates.
   }
-  return audio;
+}
+
+async function loadSoundBuffer(): Promise<AudioBuffer | null> {
+  if (soundBuffer) return soundBuffer;
+  if (!loadPromise) {
+    loadPromise = (async () => {
+      const context = getAudioContext();
+      if (!context) return null;
+      const response = await fetch(SOUND_SRC);
+      if (!response.ok) return null;
+      const data = await response.arrayBuffer();
+      soundBuffer = await context.decodeAudioData(data.slice(0));
+      return soundBuffer;
+    })().catch(() => {
+      loadPromise = null;
+      return null;
+    });
+  }
+  return loadPromise;
 }
 
 export function isNotificationSoundEnabled(): boolean {
@@ -52,20 +90,15 @@ export function subscribeNotificationSoundSetting(onChange: () => void): () => v
 
 export function unlockNotificationSound(): void {
   if (unlocked || typeof window === "undefined") return;
-  const element = getAudio();
-  const previousVolume = element.volume;
-  element.volume = 0;
-  void element
-    .play()
+  const context = getAudioContext();
+  if (!context) return;
+  void context
+    .resume()
     .then(() => {
-      element.pause();
-      element.currentTime = 0;
-      element.volume = previousVolume || 1;
-      unlocked = true;
+      unlocked = context.state === "running";
+      if (unlocked) void loadSoundBuffer();
     })
-    .catch(() => {
-      element.volume = previousVolume || 1;
-    });
+    .catch(() => undefined);
 }
 
 export function bindNotificationSoundUnlock(): () => void {
@@ -81,11 +114,24 @@ export function bindNotificationSoundUnlock(): () => void {
 
 export async function playNotificationSound(): Promise<void> {
   if (typeof window === "undefined" || !isNotificationSoundEnabled()) return;
-  const element = getAudio();
-  element.volume = 1;
+  const context = getAudioContext();
+  if (!context) return;
   try {
-    element.currentTime = 0;
-    await element.play();
+    if (context.state !== "running") await context.resume();
+    const buffer = await loadSoundBuffer();
+    if (!buffer) return;
+    try {
+      currentSource?.stop();
+    } catch {
+      // The previous source may already have ended.
+    }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    source.start(0);
+    currentSource = source;
+    unlocked = context.state === "running";
+    clearMediaSession();
   } catch {
     unlocked = false;
   }

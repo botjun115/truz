@@ -2,7 +2,9 @@ import {
   Timestamp,
   addDoc,
   collection,
+  deleteDoc,
   doc,
+  getDoc,
   serverTimestamp,
   updateDoc,
   type Firestore,
@@ -185,6 +187,25 @@ export async function savePhotoFeedPost(
     photoUrl: input.photoUrl,
     createdAt: serverTimestamp(),
   });
+}
+
+export async function deleteOwnFeedPost(
+  db: Firestore,
+  postId: string,
+  userId: string,
+): Promise<void> {
+  if (!postId || !userId) {
+    throw new Error("投稿を削除できません。");
+  }
+  const postRef = doc(db, COLLECTIONS.feed, postId);
+  const snapshot = await getDoc(postRef);
+  if (!snapshot.exists()) {
+    throw new Error("投稿が見つかりません。");
+  }
+  if (snapshot.data()?.authorId !== userId) {
+    throw new Error("自分の投稿だけ削除できます。");
+  }
+  await deleteDoc(postRef);
 }
 
 export function formatPostedAt(value: Date | null): string {
