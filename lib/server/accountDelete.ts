@@ -28,7 +28,7 @@ interface TokenCache {
 
 interface QueryDocument {
   name?: string;
-  fields?: Record<string, unknown>;
+  fields?: Record<string, { stringValue?: string }>;
 }
 
 const tokenCache = new Map<string, TokenCache>();
@@ -258,10 +258,37 @@ async function deleteDocuments(documents: QueryDocument[]): Promise<void> {
   }
 }
 
+function stringField(document: QueryDocument, field: string): string {
+  const value = document.fields?.[field]?.stringValue;
+  return typeof value === "string" ? value : "";
+}
+
 async function deletePostTree(postPath: string): Promise<void> {
   const comments = await listDocuments(`${postPath}/comments`);
   await deleteDocuments(comments);
   await deleteDocument(postPath);
+}
+
+async function deleteAuthorComments(uid: string): Promise<void> {
+  const posts = await listDocuments("feed");
+  for (const post of posts) {
+    const path = typeof post.name === "string" ? documentPathFromName(post.name) : null;
+    if (!path) continue;
+    const comments = await listDocuments(`${path}/comments`);
+    await deleteDocuments(comments.filter((comment) => stringField(comment, "authorId") === uid));
+  }
+}
+
+async function deleteActorNotifications(uid: string): Promise<void> {
+  const users = await listDocuments("users");
+  for (const user of users) {
+    const path = typeof user.name === "string" ? documentPathFromName(user.name) : null;
+    if (!path) continue;
+    const notifications = await listDocuments(`${path}/notifications`);
+    await deleteDocuments(
+      notifications.filter((notification) => stringField(notification, "actorId") === uid),
+    );
+  }
 }
 
 async function deleteUserTree(uid: string): Promise<void> {
@@ -322,14 +349,14 @@ export async function deleteOwnAccount(uid: string): Promise<void> {
     if (path) await deletePostTree(path);
   }
 
-  await deleteDocuments(await queryDocuments("comments", "authorId", uid, true));
+  await deleteAuthorComments(uid);
   await deleteDocuments(await queryDocuments("likes", "userId", uid));
   await deleteDocuments(await queryDocuments("follows", "followerId", uid));
   await deleteDocuments(await queryDocuments("follows", "followedId", uid));
   await deleteDocuments(await queryDocuments("followRequests", "fromId", uid));
   await deleteDocuments(await queryDocuments("followRequests", "toId", uid));
   await deleteDocuments(await queryDocuments("usernames", "uid", uid));
-  await deleteDocuments(await queryDocuments("notifications", "actorId", uid, true));
+  await deleteActorNotifications(uid);
   await deleteDocument(`profileShares/${uid}`);
   await deleteDocument(`profileComments/${uid}`);
   await deleteUserTree(uid);
