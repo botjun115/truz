@@ -23,7 +23,7 @@ export function QuestInput({ value, onChange, onNext }: QuestInputProps) {
         onKeyDown={(event) => {
           if (event.key === "Enter" && canProceed) onNext();
         }}
-        placeholder="10km走る、本を30ページ読む…"
+        placeholder="30日走り続ける、毎日筋トレする…"
         className="w-full border-b border-line bg-transparent pb-3 text-2xl font-semibold text-ink outline-none placeholder:text-faint"
       />
       <div className="flex justify-end">

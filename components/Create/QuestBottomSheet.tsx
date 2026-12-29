@@ -48,7 +48,7 @@ export function QuestBottomSheet({
           >
             <div className="mx-auto mb-6 h-1 w-10 rounded-full bg-line" />
             <h2 className="mb-6 font-display text-xl font-semibold text-ink">
-              今日のクエストは？
+              あなたがこれからやることは？
             </h2>
             <QuestInput value={questName} onChange={onQuestNameChange} onNext={onNext} />
           </motion.div>
