@@ -20,6 +20,7 @@ let soundBuffer: AudioBuffer | null = null;
 let loadPromise: Promise<AudioBuffer | null> | null = null;
 let currentSource: AudioBufferSourceNode | null = null;
 let fallbackAudio: HTMLAudioElement | null = null;
+let lastPlayedAt = 0;
 let primedUserId: string | null = null;
 const heardKeys = new Set<string>();
 
@@ -87,8 +88,10 @@ async function playHtmlFallback(): Promise<boolean> {
     }
     fallbackAudio.pause();
     fallbackAudio.currentTime = 0;
+    clearMediaSession();
     await fallbackAudio.play();
     clearMediaSession();
+    window.setTimeout(clearMediaSession, 250);
     return true;
   } catch {
     return false;
@@ -149,31 +152,32 @@ export function bindNotificationSoundUnlock(): () => void {
 
 export async function playNotificationSound(): Promise<void> {
   if (typeof window === "undefined" || !isNotificationSoundEnabled()) return;
+  const now = Date.now();
+  if (now - lastPlayedAt < 800) return;
+  lastPlayedAt = now;
   vibrateForNotification();
+  if (await playHtmlFallback()) return;
+
   const context = getAudioContext();
-  if (context) {
+  if (!context) return;
+  try {
+    if (context.state !== "running") await context.resume();
+    const buffer = await loadSoundBuffer();
+    if (!buffer) return;
     try {
-      if (context.state !== "running") await context.resume();
-      const buffer = await loadSoundBuffer();
-      if (buffer) {
-        try {
-          currentSource?.stop();
-        } catch {
-          // The previous source may already have ended.
-        }
-        const source = context.createBufferSource();
-        source.buffer = buffer;
-        source.connect(context.destination);
-        source.start(0);
-        currentSource = source;
-        clearMediaSession();
-        return;
-      }
+      currentSource?.stop();
     } catch {
-      // Fall through to HTML audio when Web Audio cannot start.
+      // The previous source may already have ended.
     }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    source.start(0);
+    currentSource = source;
+    clearMediaSession();
+  } catch {
+    // The original file remains the source for the next attempt.
   }
-  await playHtmlFallback();
 }
 
 export function syncNotificationSounds(

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { playNotificationSound } from "@/lib/notificationSound";
 import {
   bindAutomaticPushEnable,
   registerPushServiceWorker,
@@ -41,7 +42,12 @@ export function ServiceWorkerRegister() {
     void registerPushServiceWorker().catch(() => undefined);
 
     const onMessage = (event: MessageEvent) => {
-      if (!event.data || event.data.type !== "TRUZ_PUSH_OPEN") return;
+      if (!event.data) return;
+      if (event.data.type === "TRUZ_PLAY_CUSTOM_SOUND") {
+        void playNotificationSound();
+        return;
+      }
+      if (event.data.type !== "TRUZ_PUSH_OPEN") return;
       const url = safeAppUrl(event.data.url);
       if (url) router.push(url);
     };

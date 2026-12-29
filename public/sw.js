@@ -55,14 +55,30 @@ self.addEventListener("push", (event) => {
       : undefined;
 
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body,
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
-      tag,
-      vibrate: [70, 40, 70],
-      data: { url },
-    }),
+    (async () => {
+      const windowClients = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      const visibleClients = windowClients.filter(
+        (client) => client.visibilityState === "visible" || client.focused,
+      );
+      if (visibleClients.length > 0) {
+        for (const client of visibleClients) {
+          client.postMessage({ type: "TRUZ_PLAY_CUSTOM_SOUND" });
+        }
+        return;
+      }
+
+      await self.registration.showNotification(title, {
+        body,
+        icon: "/icons/icon-192.png",
+        badge: "/icons/icon-192.png",
+        tag,
+        vibrate: [70, 40, 70],
+        data: { url },
+      });
+    })(),
   );
 });
 
