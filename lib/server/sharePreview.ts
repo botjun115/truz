@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Metadata } from "next";
+import { SHARE_PREVIEW_VERSION } from "@/lib/share";
 import {
   isShareDocumentId,
   readBooleanField,
@@ -33,6 +34,16 @@ function defaultImageUrl(): string {
   return `${publicOrigin()}/opengraph-image`;
 }
 
+function generatedOgImageUrl(pageUrl: string): string {
+  try {
+    const pathname = new URL(pageUrl).pathname.replace(/\/$/, "") || "/";
+    if (pathname === "/") return defaultImageUrl();
+    return `${publicOrigin()}${pathname}/opengraph-image?v=${SHARE_PREVIEW_VERSION}`;
+  } catch {
+    return defaultImageUrl();
+  }
+}
+
 function readPublicMediaUrl(value: string | null): string | null {
   if (!value) return null;
   if (!value.startsWith(R2_PUBLIC_PREFIX) || value.length > 2048) return null;
@@ -57,6 +68,14 @@ function fallbackPreview(path: string, title = "Truz"): SharePreview {
 }
 
 export function sharePreviewMetadata(preview: SharePreview): Metadata {
+  const previewImage = generatedOgImageUrl(preview.url);
+  const image = {
+    url: previewImage,
+    width: 1200,
+    height: 630,
+    type: "image/png",
+    alt: preview.type === "profile" ? "Truzのプロフィール" : "Truzの投稿",
+  };
   return {
     title: preview.title,
     description: preview.description,
@@ -67,11 +86,13 @@ export function sharePreviewMetadata(preview: SharePreview): Metadata {
       siteName: "Truz",
       locale: "ja_JP",
       type: preview.type === "profile" ? "profile" : preview.type === "article" ? "article" : "website",
+      images: [image],
     },
     twitter: {
       card: "summary_large_image",
       title: preview.title,
       description: preview.description,
+      images: [previewImage],
     },
   };
 }

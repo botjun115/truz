@@ -13,9 +13,15 @@ function appOrigin(): string {
   return "https://www.truz.dev";
 }
 
+export const SHARE_PREVIEW_VERSION = "2";
+
 export function absoluteAppUrl(path: string): string {
   const normalized = path.startsWith("/") ? path : `/${path}`;
   return `${appOrigin()}${normalized}`;
+}
+
+export function postShareUrl(postId: string): string {
+  return `${absoluteAppUrl(ROUTES.post(postId))}?og=${SHARE_PREVIEW_VERSION}`;
 }
 
 export function postSharePayload(input: {
@@ -30,7 +36,7 @@ export function postSharePayload(input: {
   return {
     title: `${input.authorName}の投稿`,
     text,
-    url: absoluteAppUrl(ROUTES.post(input.postId)),
+    url: postShareUrl(input.postId),
   };
 }
 

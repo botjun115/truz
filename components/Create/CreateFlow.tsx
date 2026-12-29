@@ -12,9 +12,8 @@ import { useCreateQuest } from "@/context/CreateQuestContext";
 import { useQuestContext } from "@/context/QuestContext";
 import { useQuest } from "@/hooks/useQuest";
 import { useUserProfile } from "@/hooks/useUserProfile";
-import { ROUTES } from "@/constants/routes";
 import { auth, db } from "@/lib/firebase/firebase";
-import { absoluteAppUrl } from "@/lib/share";
+import { postShareUrl } from "@/lib/share";
 import {
   QuestPhotoUploadError,
   uploadQuestPhoto,
@@ -432,7 +431,7 @@ export function CreateFlow() {
       <ShareSuccessOverlay
         open={shareOpen}
         questName={sharedQuestName}
-        shareUrl={sharedPostId ? absoluteAppUrl(ROUTES.post(sharedPostId)) : undefined}
+        shareUrl={sharedPostId ? postShareUrl(sharedPostId) : undefined}
         onDone={() => setShareOpen(false)}
       />
     </>
