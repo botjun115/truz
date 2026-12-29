@@ -1,4 +1,5 @@
-export const MAX_MOMENT_CARDS = 9;
+export const MAX_POST_PHOTOS = 30;
+export const MAX_MOMENT_CARDS = MAX_POST_PHOTOS - 2;
 
 export type CaptureSlot = "start" | "end" | `moment-${number}`;
 

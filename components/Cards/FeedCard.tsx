@@ -13,7 +13,7 @@ import { db } from "@/lib/firebase/firebase";
 import { likePost, loadPostLiked, unlikePost } from "@/lib/likes";
 import { buildCaptureSlots, captureSlotLabel, momentSlot } from "@/types/capture";
 import type { FeedItem } from "@/types/feed";
-import { formatDuration, formatTime, formatTimeAgo } from "@/utils/time";
+import { formatDuration, formatTime, formatTimeAgo, photoDateOrFallback } from "@/utils/time";
 
 export interface FeedCardProps {
   item: FeedItem;
@@ -122,10 +122,12 @@ function VideoPanel({
   uri,
   label,
   elapsed,
+  date,
 }: {
   uri: string | null;
   label: "START" | "END";
   elapsed: string;
+  date: string;
 }) {
   return (
     <div className="relative aspect-[9/16] min-w-0 overflow-hidden rounded-[24px] border border-white/10 bg-[#1b1b1b]">
@@ -146,8 +148,9 @@ function VideoPanel({
         </div>
       )}
 
-      <div className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/75 px-3 py-1 font-mono text-[12px] font-bold tracking-[0.08em] text-white">
-        {label} ・ {elapsed}
+      <div className="pointer-events-none absolute bottom-3 left-3 flex flex-col rounded-2xl bg-black/75 px-3 py-1 font-mono text-[12px] font-bold tracking-[0.08em] text-white">
+        <span>{label} ・ {elapsed}</span>
+        {date ? <span>{date}</span> : null}
       </div>
     </div>
   );
@@ -276,6 +279,10 @@ export function FeedCard({
     ]);
   const startElapsed = "00:00";
   const endElapsed = formatTime(durationMs ?? 0);
+  const startFallbackAt = quest?.startTimestamp ?? quest?.startPhoto?.createdAt ?? 0;
+  const endFallbackAt = quest?.endTimestamp ?? item.createdAt;
+  const startDate = photoDateOrFallback(quest?.startPhoto?.createdAt ?? 0, startFallbackAt);
+  const endDate = photoDateOrFallback(quest?.endPhoto?.createdAt ?? 0, endFallbackAt);
 
  
 
@@ -357,15 +364,18 @@ export function FeedCard({
     [momentPhotos.length],
   );
   const previews = useMemo(() => {
-    const next: Record<string, { photoUri: string | null }> = {
-      start: { photoUri: startVideoUri },
-      end: { photoUri: endVideoUri },
+    const next: Record<string, { photoUri: string | null; date?: string }> = {
+      start: { photoUri: startVideoUri, date: startDate },
+      end: { photoUri: endVideoUri, date: endDate },
     };
     momentPhotos.forEach((moment, index) => {
-      next[momentSlot(index + 1)] = { photoUri: moment.uri };
+      next[momentSlot(index + 1)] = {
+        photoUri: moment.uri,
+        date: photoDateOrFallback(moment.createdAt, startFallbackAt),
+      };
     });
     return next;
-  }, [endVideoUri, momentPhotos, startVideoUri]);
+  }, [endDate, endVideoUri, momentPhotos, startDate, startFallbackAt, startVideoUri]);
   const {
     comments,
     loading: commentsLoading,
@@ -488,12 +498,14 @@ export function FeedCard({
               uri={startVideoUri}
               label="START"
               elapsed={startElapsed}
+              date={startDate}
             />
 
             <VideoPanel
               uri={endVideoUri}
               label="END"
               elapsed={endElapsed}
+              date={endDate}
             />
           </div>
 
@@ -509,8 +521,9 @@ export function FeedCard({
                     alt={`MOMENT ${String(index + 1).padStart(2, "0")}`}
                     className="absolute inset-0 h-full w-full object-cover object-center"
                   />
-                  <div className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/75 px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] text-white">
-                    MOMENT {String(index + 1).padStart(2, "0")}
+                  <div className="pointer-events-none absolute bottom-2 left-2 flex flex-col rounded-2xl bg-black/75 px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] text-white">
+                    <span>MOMENT {String(index + 1).padStart(2, "0")}</span>
+                    <span>{photoDateOrFallback(moment.createdAt, startFallbackAt)}</span>
                   </div>
                 </div>
               ))}

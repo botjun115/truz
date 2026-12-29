@@ -8,6 +8,7 @@ import {
   type Firestore,
 } from "firebase/firestore";
 import { COLLECTIONS } from "@/lib/firebase/collections";
+import { MAX_MOMENT_CARDS } from "@/types/capture";
 
 export const TEXT_POST_MAX_LENGTH = 500;
 export const AUTHOR_NAME_MAX_LENGTH = 40;
@@ -23,6 +24,7 @@ export interface TextPost {
   startVideoUrl: string | null;
   endVideoUrl: string | null;
   momentPhotoUrls: string[];
+  momentCapturedAtMs: number[];
   durationMs: number | null;
   createdAt: Date | null;
 }
@@ -47,12 +49,19 @@ function readMomentPhotoUrls(value: unknown): string[] {
   return value
     .map((item) => readPhotoUrl(item))
     .filter((item): item is string => item !== null)
-    .slice(0, 9);
+    .slice(0, MAX_MOMENT_CARDS);
 }
 
 function readDurationMs(value: unknown): number | null {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) return null;
   return value;
+}
+
+function readMomentCapturedAtMs(value: unknown): number[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => (typeof item === "number" && Number.isInteger(item) && item > 0 ? item : 0))
+    .slice(0, MAX_MOMENT_CARDS);
 }
 
 export function textPostsCollection(db: Firestore) {
@@ -81,6 +90,7 @@ export function readTextPost(id: string, data: Record<string, unknown>): TextPos
     startVideoUrl: readPhotoUrl(data.startVideoUrl),
     endVideoUrl: readPhotoUrl(data.endVideoUrl),
     momentPhotoUrls: readMomentPhotoUrls(data.momentPhotoUrls),
+    momentCapturedAtMs: readMomentCapturedAtMs(data.momentCapturedAtMs),
     durationMs: readDurationMs(data.durationMs),
     createdAt,
   };
@@ -96,6 +106,7 @@ export async function saveQuestFeedPost(
     endPhotoUrl: string;
     durationMs: number;
     momentPhotoUrls?: string[];
+    momentCapturedAtMs?: number[];
     startVideoUrl?: string | null;
     endVideoUrl?: string | null;
   },
@@ -103,7 +114,10 @@ export async function saveQuestFeedPost(
   const momentPhotoUrls = (input.momentPhotoUrls ?? [])
     .map((url) => url.trim())
     .filter((url) => url.startsWith("https://") && url.length <= 2048)
-    .slice(0, 9);
+    .slice(0, MAX_MOMENT_CARDS);
+  const momentCapturedAtMs = (input.momentCapturedAtMs ?? [])
+    .filter((value) => Number.isInteger(value) && value > 0)
+    .slice(0, momentPhotoUrls.length);
   const startVideoUrl = readPhotoUrl(input.startVideoUrl);
   const endVideoUrl = readPhotoUrl(input.endVideoUrl);
 
@@ -115,6 +129,9 @@ export async function saveQuestFeedPost(
     endPhotoUrl: input.endPhotoUrl,
     durationMs: input.durationMs,
     ...(momentPhotoUrls.length > 0 ? { momentPhotoUrls } : {}),
+    ...(momentPhotoUrls.length > 0 && momentCapturedAtMs.length === momentPhotoUrls.length
+      ? { momentCapturedAtMs }
+      : {}),
     ...(startVideoUrl ? { startVideoUrl } : {}),
     ...(endVideoUrl ? { endVideoUrl } : {}),
     createdAt: serverTimestamp(),
@@ -126,18 +143,25 @@ export async function attachQuestFeedMedia(
   postId: string,
   input: {
     momentPhotoUrls?: string[];
+    momentCapturedAtMs?: number[];
     startVideoUrl?: string | null;
     endVideoUrl?: string | null;
   },
 ): Promise<void> {
-  const patch: Record<string, string | string[]> = {};
+  const patch: Record<string, string | string[] | number[]> = {};
   const momentPhotoUrls = (input.momentPhotoUrls ?? [])
     .map((url) => url.trim())
     .filter((url) => url.startsWith("https://") && url.length <= 2048)
-    .slice(0, 9);
+    .slice(0, MAX_MOMENT_CARDS);
+  const momentCapturedAtMs = (input.momentCapturedAtMs ?? [])
+    .filter((value) => Number.isInteger(value) && value > 0)
+    .slice(0, momentPhotoUrls.length);
   const startVideoUrl = readPhotoUrl(input.startVideoUrl);
   const endVideoUrl = readPhotoUrl(input.endVideoUrl);
   if (momentPhotoUrls.length > 0) patch.momentPhotoUrls = momentPhotoUrls;
+  if (momentPhotoUrls.length > 0 && momentCapturedAtMs.length === momentPhotoUrls.length) {
+    patch.momentCapturedAtMs = momentCapturedAtMs;
+  }
   if (startVideoUrl) patch.startVideoUrl = startVideoUrl;
   if (endVideoUrl) patch.endVideoUrl = endVideoUrl;
   if (Object.keys(patch).length === 0) return;

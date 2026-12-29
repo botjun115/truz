@@ -65,6 +65,7 @@ function questFeedItem(post: TextPost, avatarUrl: string | null): FeedItem | nul
           ? post.momentPhotoUrls
           : loadPostedMomentUrls(post.startPhotoUrl),
         post.id,
+        post.momentCapturedAtMs,
       ),
       startVideoUrl: post.startVideoUrl,
       endVideoUrl: post.endVideoUrl,

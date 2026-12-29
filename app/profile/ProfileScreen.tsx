@@ -23,6 +23,7 @@ import { resolveOwnAvatarUrl } from "@/lib/publicAvatar";
 import { isQuestFeedPost } from "@/lib/textPost";
 import type { ProfileGridItem } from "@/components/Profile/ProfilePostGrid";
 import type { UserProfile } from "@/types/profile";
+import { formatPhotoDate } from "@/utils/time";
 
 /**
  * 自分のプロフィール画面。
@@ -102,12 +103,21 @@ export function ProfileScreen({ userId }: { userId?: string }) {
     [quests],
   );
   const gridItems = useMemo<ProfileGridItem[]>(() => {
-    const sharedItems = myPostsFromFeed.map((post) => ({
-      id: post.id,
-      label: post.text,
-      startUri: isQuestFeedPost(post) ? post.startPhotoUrl : post.photoUrl,
-      endUri: isQuestFeedPost(post) ? post.endPhotoUrl : null,
-    }));
+    const sharedItems = myPostsFromFeed.map((post) => {
+      const createdAt = post.createdAt?.getTime() ?? 0;
+      const startAt =
+        isQuestFeedPost(post) && post.durationMs !== null
+          ? createdAt - post.durationMs
+          : createdAt;
+      return {
+        id: post.id,
+        label: post.text,
+        startUri: isQuestFeedPost(post) ? post.startPhotoUrl : post.photoUrl,
+        endUri: isQuestFeedPost(post) ? post.endPhotoUrl : null,
+        startDate: formatPhotoDate(startAt),
+        endDate: isQuestFeedPost(post) ? formatPhotoDate(createdAt) : undefined,
+      };
+    });
     const sharedStartUrls = new Set(
       sharedItems.flatMap((item) => (item.startUri ? [item.startUri] : [])),
     );
@@ -119,6 +129,10 @@ export function ProfileScreen({ userId }: { userId?: string }) {
             label: quest.questName,
             startUri: quest.startPhoto?.uri ?? null,
             endUri: quest.endPhoto?.uri ?? null,
+            startDate: formatPhotoDate(quest.startPhoto?.createdAt || quest.startTimestamp),
+            endDate: quest.endPhoto
+              ? formatPhotoDate(quest.endPhoto.createdAt || quest.endTimestamp || 0)
+              : undefined,
           }))
       : [];
     return [...sharedItems, ...localOnly];

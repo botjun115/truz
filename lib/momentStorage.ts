@@ -45,9 +45,25 @@ function isHttpsUrl(value: unknown): value is string {
   return typeof value === "string" && value.startsWith("https://") && value.length <= 2048;
 }
 
-export async function saveQuestMomentBlobs(questId: string, blobs: Blob[]): Promise<void> {
+interface StoredMomentPhoto {
+  blob: Blob;
+  createdAt: number;
+}
+
+function isStoredMomentPhoto(value: unknown): value is StoredMomentPhoto {
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  return record.blob instanceof Blob && typeof record.createdAt === "number";
+}
+
+export async function saveQuestMomentBlobs(
+  questId: string,
+  photos: Array<Blob | StoredMomentPhoto>,
+): Promise<void> {
   const db = await openDb();
-  const clipped = blobs.slice(0, MAX_MOMENT_CARDS);
+  const clipped = photos.slice(0, MAX_MOMENT_CARDS).map((photo) =>
+    photo instanceof Blob ? { blob: photo, createdAt: Date.now() } : photo,
+  );
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readwrite");
     tx.objectStore(STORE_NAME).put(clipped, questMomentKey(questId));
@@ -65,23 +81,33 @@ export async function loadQuestMomentPhotos(questId: string): Promise<PhotoAsset
     return [];
   }
 
-  const blobs = await new Promise<Blob[]>((resolve) => {
+  const stored = await new Promise<StoredMomentPhoto[]>((resolve) => {
     const tx = db.transaction(STORE_NAME, "readonly");
     const request = tx.objectStore(STORE_NAME).get(questMomentKey(questId));
     request.onsuccess = () => {
       const value = request.result;
-      resolve(Array.isArray(value) ? value.filter((item): item is Blob => item instanceof Blob) : []);
+      if (!Array.isArray(value)) {
+        resolve([]);
+        return;
+      }
+      resolve(
+        value.flatMap((item) => {
+          if (item instanceof Blob) return [{ blob: item, createdAt: 0 }];
+          if (isStoredMomentPhoto(item)) return [item];
+          return [];
+        }),
+      );
     };
     request.onerror = () => resolve([]);
   });
 
-  return blobs.slice(0, MAX_MOMENT_CARDS).map((blob, index) => ({
+  return stored.slice(0, MAX_MOMENT_CARDS).map((photo) => ({
     id: generateId("photo"),
     kind: "moment",
-    uri: URL.createObjectURL(blob),
+    uri: URL.createObjectURL(photo.blob),
     width: 0,
     height: 0,
-    createdAt: Date.now() + index,
+    createdAt: photo.createdAt,
   }));
 }
 
@@ -102,17 +128,22 @@ export async function deleteQuestMomentBlobs(questId: string): Promise<void> {
 }
 
 export async function persistMomentPhotos(questId: string, photos: PhotoAsset[]): Promise<void> {
-  const blobs: Blob[] = [];
+  const stored: StoredMomentPhoto[] = [];
   for (const photo of photos.slice(0, MAX_MOMENT_CARDS)) {
     try {
       const response = await fetch(photo.uri);
       const blob = await response.blob();
-      if (blob.size > 0) blobs.push(blob);
+      if (blob.size > 0) {
+        stored.push({
+          blob,
+          createdAt: photo.createdAt > 0 ? photo.createdAt : Date.now(),
+        });
+      }
     } catch (error) {
       console.error("[TRUZ] moment photo persist failed:", error);
     }
   }
-  await saveQuestMomentBlobs(questId, blobs);
+  await saveQuestMomentBlobs(questId, stored);
 }
 
 function readPostedMomentMap(): Record<string, string[]> {
@@ -155,13 +186,17 @@ export function savePostedMomentUrls(startPhotoUrl: string, urls: string[]): voi
   }
 }
 
-export function momentPhotosFromUrls(urls: string[], postId: string): PhotoAsset[] {
+export function momentPhotosFromUrls(
+  urls: string[],
+  postId: string,
+  capturedAtMs: number[] = [],
+): PhotoAsset[] {
   return urls.filter(isHttpsUrl).slice(0, MAX_MOMENT_CARDS).map((uri, index) => ({
     id: `${postId}_moment_${index + 1}`,
     kind: "moment" as const,
     uri,
     width: 0,
     height: 0,
-    createdAt: 0,
+    createdAt: capturedAtMs[index] ?? 0,
   }));
 }

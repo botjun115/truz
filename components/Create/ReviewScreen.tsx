@@ -5,7 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { PostButton } from "@/components/Create/PostButton";
 import { ZoomablePhoto } from "@/components/Media/PhotoLightbox";
 import type { PhotoAsset } from "@/types/photo";
-import { formatDuration, formatTime } from "@/utils/time";
+import { formatDuration, formatPhotoDate, formatTime } from "@/utils/time";
 
 export interface ReviewScreenProps {
   questName: string;
@@ -30,8 +30,10 @@ function PhotoFrame({
   photo: PhotoAsset;
   videoUri?: string | null;
   label: string;
-  elapsed: string;
+  elapsed?: string;
 }) {
+  const date = formatPhotoDate(photo.createdAt);
+  const caption = elapsed ? `${label} ・ ${elapsed}` : label;
   return (
     <div className="relative aspect-[9/16] min-w-0 overflow-hidden rounded-[24px] border border-white/15 bg-black">
       {videoUri ? (
@@ -51,8 +53,9 @@ function PhotoFrame({
           className="absolute inset-0 h-full w-full object-cover object-center"
         />
       )}
-      <div className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/75 px-3 py-1 font-mono text-[12px] font-bold tracking-[0.08em] text-white">
-        {label} ・ {elapsed}
+      <div className="pointer-events-none absolute bottom-3 left-3 flex flex-col rounded-2xl bg-black/75 px-3 py-1 font-mono text-[12px] font-bold tracking-[0.08em] text-white">
+        <span>{caption}</span>
+        {date ? <span>{date}</span> : null}
       </div>
     </div>
   );
@@ -117,7 +120,6 @@ export function ReviewScreen({
                     key={moment.id}
                     photo={moment}
                     label={`MOMENT ${String(index + 1).padStart(2, "0")}`}
-                    elapsed=""
                   />
                 ))}
               </div>
@@ -145,6 +147,11 @@ export function ReviewScreen({
                 className="absolute inset-0 h-full w-full object-cover object-center"
               />
             )}
+            {formatPhotoDate(photo.createdAt) ? (
+              <div className="pointer-events-none absolute bottom-3 left-3 rounded-2xl bg-black/75 px-3 py-1 font-mono text-[12px] font-bold tracking-[0.08em] text-white">
+                {formatPhotoDate(photo.createdAt)}
+              </div>
+            ) : null}
           </div>
         )}
 

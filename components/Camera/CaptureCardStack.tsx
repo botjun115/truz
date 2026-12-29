@@ -10,6 +10,7 @@ import {
 
 export interface CaptureCardPreview {
   photoUri: string | null;
+  date?: string;
 }
 
 export interface CaptureCardStackProps {
@@ -33,10 +34,12 @@ function LiveBadge() {
 function CardFace({
   slot,
   photoUri,
+  date,
   active,
 }: {
   slot: CaptureSlot;
   photoUri: string | null;
+  date?: string;
   active: boolean;
 }) {
   return (
@@ -56,8 +59,9 @@ function CardFace({
       )}
       {isLiveCaptureSlot(slot) ? <LiveBadge /> : null}
       {photoUri ? (
-        <span className="absolute bottom-2 left-2 font-mono text-[10px] font-semibold tracking-[0.14em] text-white">
-          {captureSlotLabel(slot)}
+        <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-12px)] flex-col font-mono text-[10px] font-semibold tracking-[0.08em] text-white drop-shadow">
+          <span>{captureSlotLabel(slot)}</span>
+          {date ? <span>{date}</span> : null}
         </span>
       ) : null}
     </div>
@@ -152,6 +156,7 @@ export function CaptureCardStack({
                   <CardFace
                     slot={slot}
                     photoUri={previewFor(previews, slot).photoUri}
+                    date={previewFor(previews, slot).date}
                     active={isFront && currentSlot !== "end"}
                   />
                 </motion.div>
@@ -171,6 +176,7 @@ export function CaptureCardStack({
                 <CardFace
                   slot={exitingSlot}
                   photoUri={previewFor(previews, exitingSlot).photoUri}
+                  date={previewFor(previews, exitingSlot).date}
                   active
                 />
               </motion.div>
@@ -198,6 +204,7 @@ export function CaptureCardStack({
           <CardFace
             slot="end"
             photoUri={previewFor(previews, "end").photoUri}
+            date={previewFor(previews, "end").date}
             active={currentSlot === "end"}
           />
         </motion.div>

@@ -26,7 +26,7 @@ service cloud.firestore {
     function validMomentPhotoUrls(urls) {
       return urls is list
         && urls.size() > 0
-        && urls.size() <= 9
+        && urls.size() <= 28
         && isR2Url(urls[0])
         && (urls.size() < 2 || isR2Url(urls[1]))
         && (urls.size() < 3 || isR2Url(urls[2]))
@@ -35,7 +35,66 @@ service cloud.firestore {
         && (urls.size() < 6 || isR2Url(urls[5]))
         && (urls.size() < 7 || isR2Url(urls[6]))
         && (urls.size() < 8 || isR2Url(urls[7]))
-        && (urls.size() < 9 || isR2Url(urls[8]));
+        && (urls.size() < 9 || isR2Url(urls[8]))
+        && (urls.size() < 10 || isR2Url(urls[9]))
+        && (urls.size() < 11 || isR2Url(urls[10]))
+        && (urls.size() < 12 || isR2Url(urls[11]))
+        && (urls.size() < 13 || isR2Url(urls[12]))
+        && (urls.size() < 14 || isR2Url(urls[13]))
+        && (urls.size() < 15 || isR2Url(urls[14]))
+        && (urls.size() < 16 || isR2Url(urls[15]))
+        && (urls.size() < 17 || isR2Url(urls[16]))
+        && (urls.size() < 18 || isR2Url(urls[17]))
+        && (urls.size() < 19 || isR2Url(urls[18]))
+        && (urls.size() < 20 || isR2Url(urls[19]))
+        && (urls.size() < 21 || isR2Url(urls[20]))
+        && (urls.size() < 22 || isR2Url(urls[21]))
+        && (urls.size() < 23 || isR2Url(urls[22]))
+        && (urls.size() < 24 || isR2Url(urls[23]))
+        && (urls.size() < 25 || isR2Url(urls[24]))
+        && (urls.size() < 26 || isR2Url(urls[25]))
+        && (urls.size() < 27 || isR2Url(urls[26]))
+        && (urls.size() < 28 || isR2Url(urls[27]));
+    }
+
+    function validCapturedAt(value) {
+      return value is int && value > 0;
+    }
+
+    function validMomentCapturedAtMs(times, urls) {
+      return times is list
+        && urls is list
+        && times.size() == urls.size()
+        && times.size() > 0
+        && times.size() <= 28
+        && validCapturedAt(times[0])
+        && (times.size() < 2 || validCapturedAt(times[1]))
+        && (times.size() < 3 || validCapturedAt(times[2]))
+        && (times.size() < 4 || validCapturedAt(times[3]))
+        && (times.size() < 5 || validCapturedAt(times[4]))
+        && (times.size() < 6 || validCapturedAt(times[5]))
+        && (times.size() < 7 || validCapturedAt(times[6]))
+        && (times.size() < 8 || validCapturedAt(times[7]))
+        && (times.size() < 9 || validCapturedAt(times[8]))
+        && (times.size() < 10 || validCapturedAt(times[9]))
+        && (times.size() < 11 || validCapturedAt(times[10]))
+        && (times.size() < 12 || validCapturedAt(times[11]))
+        && (times.size() < 13 || validCapturedAt(times[12]))
+        && (times.size() < 14 || validCapturedAt(times[13]))
+        && (times.size() < 15 || validCapturedAt(times[14]))
+        && (times.size() < 16 || validCapturedAt(times[15]))
+        && (times.size() < 17 || validCapturedAt(times[16]))
+        && (times.size() < 18 || validCapturedAt(times[17]))
+        && (times.size() < 19 || validCapturedAt(times[18]))
+        && (times.size() < 20 || validCapturedAt(times[19]))
+        && (times.size() < 21 || validCapturedAt(times[20]))
+        && (times.size() < 22 || validCapturedAt(times[21]))
+        && (times.size() < 23 || validCapturedAt(times[22]))
+        && (times.size() < 24 || validCapturedAt(times[23]))
+        && (times.size() < 25 || validCapturedAt(times[24]))
+        && (times.size() < 26 || validCapturedAt(times[25]))
+        && (times.size() < 27 || validCapturedAt(times[26]))
+        && (times.size() < 28 || validCapturedAt(times[27]));
     }
 
     function normalizedAuthorName(name) {
@@ -57,6 +116,13 @@ service cloud.firestore {
         && data.durationMs >= 0
         && data.durationMs <= 315360000000
         && (!("momentPhotoUrls" in data) || validMomentPhotoUrls(data.momentPhotoUrls))
+        && (
+          !("momentCapturedAtMs" in data)
+          || (
+            "momentPhotoUrls" in data
+            && validMomentCapturedAtMs(data.momentCapturedAtMs, data.momentPhotoUrls)
+          )
+        )
         && (!("startVideoUrl" in data) || isR2Url(data.startVideoUrl))
         && (!("endVideoUrl" in data) || isR2Url(data.endVideoUrl));
     }
@@ -288,6 +354,7 @@ service cloud.firestore {
               "endPhotoUrl",
               "durationMs",
               "momentPhotoUrls",
+              "momentCapturedAtMs",
               "startVideoUrl",
               "endVideoUrl"
             ])
@@ -320,11 +387,15 @@ service cloud.firestore {
         && request.resource.data.durationMs == resource.data.durationMs
         && request.resource.data.diff(resource.data).removedKeys().size() == 0
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(["momentPhotoUrls", "startVideoUrl", "endVideoUrl"])
+          .hasOnly(["momentPhotoUrls", "momentCapturedAtMs", "startVideoUrl", "endVideoUrl"])
         && validQuestMedia(request.resource.data)
         && (
           !("momentPhotoUrls" in resource.data)
           || request.resource.data.momentPhotoUrls == resource.data.momentPhotoUrls
+        )
+        && (
+          !("momentCapturedAtMs" in resource.data)
+          || request.resource.data.momentCapturedAtMs == resource.data.momentCapturedAtMs
         )
         && (
           !("startVideoUrl" in resource.data)

@@ -10,6 +10,7 @@ import {
 
 export interface FeedCardPreview {
   photoUri: string | null;
+  date?: string;
 }
 
 export interface FeedCardStackProps {
@@ -50,10 +51,12 @@ function CardFace({
   slot,
   photoUri,
   elapsed,
+  date,
 }: {
   slot: CaptureSlot;
   photoUri: string | null;
   elapsed?: string;
+  date?: string;
 }) {
   return (
     <div className="relative h-full w-full overflow-hidden rounded-[22px] border border-white/35 bg-black">
@@ -67,8 +70,9 @@ function CardFace({
         />
       ) : null}
       {photoUri ? (
-        <span className="absolute bottom-2 left-2 font-mono text-[10px] font-semibold tracking-[0.14em] text-white">
-          {elapsed ? `${captureSlotLabel(slot)} ・ ${elapsed}` : captureSlotLabel(slot)}
+        <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-12px)] flex-col font-mono text-[10px] font-semibold tracking-[0.08em] text-white drop-shadow">
+          <span>{elapsed ? `${captureSlotLabel(slot)} ・ ${elapsed}` : captureSlotLabel(slot)}</span>
+          {date ? <span>{date}</span> : null}
         </span>
       ) : null}
     </div>
@@ -337,6 +341,7 @@ export function FeedCardStack({
                       slot={slot}
                       photoUri={previewFor(previews, slot).photoUri}
                       elapsed={elapsedFor(slot, startElapsed, endElapsed)}
+                      date={previewFor(previews, slot).date}
                     />
                   </motion.div>
                 );
@@ -353,6 +358,7 @@ export function FeedCardStack({
               slot="end"
               photoUri={previewFor(previews, "end").photoUri}
               elapsed={endElapsed}
+              date={previewFor(previews, "end").date}
             />
           </div>
         </div>

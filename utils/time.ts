@@ -19,6 +19,23 @@ export function formatDuration(ms: number): string {
   return `${hours} h ${totalMinutes % 60} min`;
 }
 
+/** 写真上の日付表示: 12/28 / 2025/12/28 */
+export function formatPhotoDate(timestamp: number, now: number = Date.now()): string {
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return "";
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return "";
+  const includeYear = date.getFullYear() !== new Date(now).getFullYear();
+  return new Intl.DateTimeFormat("ja-JP", {
+    ...(includeYear ? { year: "numeric" } : {}),
+    month: "numeric",
+    day: "numeric",
+  }).format(date);
+}
+
+export function photoDateOrFallback(timestamp: number, fallback: number): string {
+  return formatPhotoDate(timestamp > 0 ? timestamp : fallback);
+}
+
 /** 相対時刻表示: now / 5m ago / 3h ago / 2d ago */
 export function formatTimeAgo(timestamp: number, now: number = Date.now()): string {
   const seconds = Math.floor((now - timestamp) / 1000);

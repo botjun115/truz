@@ -20,6 +20,7 @@ import {
 import type { CreateMode } from "@/types/create";
 import type { PhotoAsset } from "@/types/photo";
 import { generateId } from "@/utils/id";
+import { formatPhotoDate } from "@/utils/time";
 
 export interface CameraLauncherProps {
   kind: CreateMode;
@@ -46,9 +47,9 @@ export function CameraLauncher({
     if (kind === "end") return buildCaptureSlots(flow.momentPhotos.length).length - 1;
     return 0;
   });
-  const [captures, setCaptures] = useState<Record<string, { photoUri: string | null; videoUri: string | null }>>(
-    {},
-  );
+  const [captures, setCaptures] = useState<
+    Record<string, { photoUri: string | null; videoUri: string | null; createdAt: number }>
+  >({});
 
   useEffect(() => {
     camera.start("user");
@@ -62,22 +63,42 @@ export function CameraLauncher({
         next.start = {
           photoUri: flow.startClip.photo.uri,
           videoUri: flow.startClip.videoUri,
+          createdAt: flow.startClip.photo.createdAt,
         };
       } else if (kind !== "start" && activeQuest?.startPhoto?.uri) {
-        next.start = { photoUri: activeQuest.startPhoto.uri, videoUri: null };
+        next.start = {
+          photoUri: activeQuest.startPhoto.uri,
+          videoUri: null,
+          createdAt: activeQuest.startPhoto.createdAt || activeQuest.startTimestamp,
+        };
       }
       flow.momentPhotos.forEach((photo, index) => {
-        next[momentSlot(index + 1)] = { photoUri: photo.uri, videoUri: null };
+        next[momentSlot(index + 1)] = {
+          photoUri: photo.uri,
+          videoUri: null,
+          createdAt: photo.createdAt,
+        };
       });
       return next;
     });
-  }, [activeQuest?.startPhoto?.uri, flow.momentPhotos, flow.startClip, kind]);
+  }, [
+    activeQuest?.startPhoto?.createdAt,
+    activeQuest?.startPhoto?.uri,
+    activeQuest?.startTimestamp,
+    flow.momentPhotos,
+    flow.startClip,
+    kind,
+  ]);
 
   const currentSlot = slots[currentIndex] ?? "start";
   const previews = useMemo(() => {
-    const next: Record<string, { photoUri: string | null }> = {};
+    const next: Record<string, { photoUri: string | null; date?: string }> = {};
     for (const slot of slots) {
-      next[slot] = { photoUri: captures[slot]?.photoUri ?? null };
+      const createdAt = captures[slot]?.createdAt ?? 0;
+      next[slot] = {
+        photoUri: captures[slot]?.photoUri ?? null,
+        date: formatPhotoDate(createdAt),
+      };
     }
     return next;
   }, [captures, slots]);
@@ -118,9 +139,10 @@ export function CameraLauncher({
         videoUri = URL.createObjectURL(clip);
       }
 
+      const createdAt = Date.now();
       setCaptures((current) => ({
         ...current,
-        [currentSlot]: { photoUri, videoUri },
+        [currentSlot]: { photoUri, videoUri, createdAt },
       }));
 
       const photo: PhotoAsset = {
@@ -129,7 +151,7 @@ export function CameraLauncher({
         uri: photoUri,
         width: still.width,
         height: still.height,
-        createdAt: Date.now(),
+        createdAt,
       };
 
       if (isMomentSlot(currentSlot)) {
