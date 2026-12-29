@@ -14,6 +14,7 @@ const DATASTORE_SCOPE = "https://www.googleapis.com/auth/datastore";
 
 const USER_CHILD_PATH =
   /^users\/[A-Za-z0-9:_-]{1,128}\/(notifications|pushSubscriptions|pushDeliveries)(\/[A-Za-z0-9_-]{1,256})?$/;
+const QUEST_REMINDER_PATH = /^questReminders(\/[A-Za-z0-9:_-]{1,128})?$/;
 
 export interface PushFirestoreDocument {
   name?: string;
@@ -41,7 +42,7 @@ function emulatorFlag(): boolean {
 }
 
 function assertSafePath(path: string): void {
-  if (!USER_CHILD_PATH.test(path)) {
+  if (!USER_CHILD_PATH.test(path) && !QUEST_REMINDER_PATH.test(path)) {
     throw new ServerConfigError("Refusing to access an unexpected Push Firestore path.");
   }
 }
@@ -225,13 +226,25 @@ export async function pushStoreGet(path: string): Promise<PushFirestoreDocument 
 }
 
 export async function pushStoreList(collectionPath: string): Promise<PushFirestoreDocument[]> {
-  const response = await storeFetch(collectionPath, { method: "GET" }, "?pageSize=100");
-  if (response.status === 404) return [];
-  if (!response.ok) {
-    throw new ServerConfigError("Push Firestore read failed.", "push-store-unavailable");
-  }
-  const body = (await response.json()) as { documents?: PushFirestoreDocument[] };
-  return Array.isArray(body.documents) ? body.documents : [];
+  const documents: PushFirestoreDocument[] = [];
+  let pageToken = "";
+  do {
+    const query = pageToken
+      ? `?pageSize=100&pageToken=${encodeURIComponent(pageToken)}`
+      : "?pageSize=100";
+    const response = await storeFetch(collectionPath, { method: "GET" }, query);
+    if (response.status === 404) return documents;
+    if (!response.ok) {
+      throw new ServerConfigError("Push Firestore read failed.", "push-store-unavailable");
+    }
+    const body = (await response.json()) as {
+      documents?: PushFirestoreDocument[];
+      nextPageToken?: string;
+    };
+    if (Array.isArray(body.documents)) documents.push(...body.documents);
+    pageToken = typeof body.nextPageToken === "string" ? body.nextPageToken : "";
+  } while (pageToken);
+  return documents;
 }
 
 export async function pushStorePatch(

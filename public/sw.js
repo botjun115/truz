@@ -53,6 +53,10 @@ self.addEventListener("push", (event) => {
     typeof payload.tag === "string" && payload.tag.trim()
       ? payload.tag.trim().slice(0, 64)
       : undefined;
+  const image =
+    typeof payload.image === "string" && payload.image.startsWith("https://")
+      ? payload.image
+      : undefined;
 
   event.waitUntil(
     (async () => {
@@ -72,8 +76,9 @@ self.addEventListener("push", (event) => {
 
       await self.registration.showNotification(title, {
         body,
-        icon: "/icons/icon-192.png",
+        icon: image || "/icons/icon-192.png",
         badge: "/icons/icon-192.png",
+        image,
         tag,
         vibrate: [70, 40, 70],
         data: { url },

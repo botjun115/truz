@@ -15,7 +15,8 @@ function safePath(value: string): string {
 export function pushMessageForNotification(
   notificationId: string,
   notification: PushNotificationRecord,
-): { title: string; body: string; url: string; tag: string } {
+  imageUrl?: string | null,
+): { title: string; body: string; url: string; tag: string; image?: string } {
   const title = notification.actorName.trim().slice(0, 40) || "Truz";
   let body = "新しい通知があります";
   let url = "/notifications";
@@ -34,11 +35,17 @@ export function pushMessageForNotification(
   } else if (notification.type === "follow_accepted") {
     body = "フォローリクエストを承認しました";
     if (notification.actorId) url = `/profile/${safePath(notification.actorId)}`;
+  } else if (notification.type === "quest_checkin") {
+    body = notification.text.trim().slice(0, 80) || "ちゃんとやってる？";
+    url = "/";
   }
+  const image =
+    typeof imageUrl === "string" && imageUrl.startsWith("https://") ? imageUrl : undefined;
   return {
     title,
     body,
     url,
     tag: notificationId.slice(0, 64),
+    ...(image ? { image } : {}),
   };
 }

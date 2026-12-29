@@ -12,5 +12,10 @@ export default async function ProfileOpenGraphImage({
 }) {
   const { userId } = await params;
   const preview = await loadProfileSharePreview(decodeURIComponent(userId));
-  return renderShareOgImage(preview);
+  return renderShareOgImage({
+    title: preview.title,
+    description: preview.description,
+    imageUrl: preview.imageUrl,
+    imageUrls: preview.imageUrls,
+  });
 }

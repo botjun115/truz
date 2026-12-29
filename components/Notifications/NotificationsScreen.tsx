@@ -10,6 +10,7 @@ import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
 import { ROUTES } from "@/constants/routes";
 import { useAuth } from "@/context/AuthContext";
 import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
+import { useNotificationPhotos } from "@/hooks/useNotificationPhotos";
 import { useNotifications } from "@/hooks/useNotifications";
 import { db } from "@/lib/firebase/firebase";
 import {
@@ -65,6 +66,7 @@ export function NotificationsScreen() {
   const { user } = useAuth();
   const { notifications, loading, error } = useNotifications();
   const avatars = useAuthorAvatars(notifications.map((notification) => notification.actorId));
+  const photos = useNotificationPhotos(notifications, user?.id ?? null, avatars);
   const groups = useMemo(() => groupNotifications(notifications), [notifications]);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -90,7 +92,11 @@ export function NotificationsScreen() {
       }
       rememberPendingNotificationOpen(notification.id, target);
       router.push(
-        target.kind === "post" ? ROUTES.post(target.targetId) : ROUTES.userProfile(target.targetId),
+        target.kind === "post"
+          ? ROUTES.post(target.targetId)
+          : target.kind === "home"
+            ? ROUTES.home
+            : ROUTES.userProfile(target.targetId),
       );
     } catch {
       clearPendingNotificationOpen();
@@ -165,7 +171,9 @@ export function NotificationsScreen() {
               {group.label}
             </h2>
             <ul>
-              {group.items.map((notification) => (
+              {group.items.map((notification) => {
+                const relatedPhotos = photos[notification.id] ?? [];
+                return (
                 <li key={notification.id} className="border-b border-line">
                   <div
                     className={`flex items-start gap-2 px-5 py-4 ${
@@ -207,6 +215,18 @@ export function NotificationsScreen() {
                           {notification.createdAt ? formatTimeAgo(notification.createdAt) : "たった今"}
                         </span>
                       </span>
+                      {relatedPhotos.length > 0 ? (
+                        <span className="flex shrink-0 gap-1">
+                          {relatedPhotos.slice(0, 2).map((photoUrl) => (
+                            <img
+                              key={photoUrl}
+                              src={photoUrl}
+                              alt=""
+                              className="h-11 w-11 rounded-md object-cover"
+                            />
+                          ))}
+                        </span>
+                      ) : null}
                     </button>
                     <button
                       type="button"
@@ -219,7 +239,8 @@ export function NotificationsScreen() {
                     </button>
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </section>
         ))}

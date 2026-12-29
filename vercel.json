@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "quest-checkin-0700": {
+      "schedule": "0 7 * * *",
+      "timezone": "Asia/Tokyo",
+      "path": "/api/quest-checkin?slot=0700",
+      "requestMethod": "GET"
+    },
+    "quest-checkin-1200": {
+      "schedule": "0 12 * * *",
+      "timezone": "Asia/Tokyo",
+      "path": "/api/quest-checkin?slot=1200",
+      "requestMethod": "GET"
+    },
+    "quest-checkin-2000": {
+      "schedule": "0 20 * * *",
+      "timezone": "Asia/Tokyo",
+      "path": "/api/quest-checkin?slot=2000",
+      "requestMethod": "GET"
+    }
+  }
+}

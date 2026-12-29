@@ -18,6 +18,7 @@ export interface SharePreview {
   description: string;
   url: string;
   imageUrl: string;
+  imageUrls: string[];
   type: "article" | "profile" | "website";
 }
 
@@ -50,6 +51,7 @@ function fallbackPreview(path: string, title = "Truz"): SharePreview {
     description: SITE_DESCRIPTION,
     url: `${publicOrigin()}${path}`,
     imageUrl: defaultImageUrl(),
+    imageUrls: [],
     type: "website",
   };
 }
@@ -112,23 +114,29 @@ export async function loadPostSharePreview(postId: string): Promise<SharePreview
         description: "この投稿は非公開アカウントのものです。",
         url: `${publicOrigin()}${path}`,
         imageUrl: defaultImageUrl(),
+        imageUrls: [],
         type: "article",
       };
     }
 
     const authorName = await loadAuthorName(authorId, readStringField(postDoc.fields, "authorName"));
-    const imageUrl =
-      readPublicMediaUrl(readStringField(postDoc.fields, "startPhotoUrl")) ??
-      readPublicMediaUrl(readStringField(postDoc.fields, "photoUrl")) ??
-      readPublicMediaUrl(readStringField(postDoc.fields, "endPhotoUrl")) ??
-      (await loadAuthorImage(authorId)) ??
-      defaultImageUrl();
+    const startPhotoUrl = readPublicMediaUrl(readStringField(postDoc.fields, "startPhotoUrl"));
+    const endPhotoUrl = readPublicMediaUrl(readStringField(postDoc.fields, "endPhotoUrl"));
+    const photoUrl = readPublicMediaUrl(readStringField(postDoc.fields, "photoUrl"));
+    const imageUrls = [startPhotoUrl, endPhotoUrl].filter((url): url is string => Boolean(url));
+    if (imageUrls.length === 0 && photoUrl) imageUrls.push(photoUrl);
+    if (imageUrls.length === 0) {
+      const authorImage = await loadAuthorImage(authorId);
+      if (authorImage) imageUrls.push(authorImage);
+    }
+    const imageUrl = imageUrls[0] ?? defaultImageUrl();
 
     return {
       title: `${authorName}の投稿`,
       description: clip(text, 80),
       url: `${publicOrigin()}${path}`,
       imageUrl,
+      imageUrls,
       type: "article",
     };
   } catch {
@@ -154,6 +162,7 @@ export async function loadProfileSharePreview(userId: string): Promise<SharePrev
       description: isPrivate ? "非公開アカウント · Truz" : "プロフィール · Truz",
       url: `${publicOrigin()}${path}`,
       imageUrl,
+      imageUrls: imageUrl === defaultImageUrl() ? [] : [imageUrl],
       type: "profile",
     };
   } catch {

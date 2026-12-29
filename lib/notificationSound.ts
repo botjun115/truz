@@ -11,6 +11,7 @@ const SOUND_TYPES: ReadonlySet<NotificationType> = new Set([
   "follow",
   "follow_request",
   "follow_accepted",
+  "quest_checkin",
 ]);
 
 type AudioContextConstructor = typeof AudioContext;

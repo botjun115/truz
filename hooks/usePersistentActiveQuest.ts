@@ -7,6 +7,7 @@ import {
   loadActiveQuestMeta,
   saveActiveQuestMeta,
 } from "@/lib/activeQuestStorage";
+import { clearQuestReminder, syncQuestReminder } from "@/lib/questRemindersClient";
 import type { Quest } from "@/types/quest";
 
 export interface UsePersistentActiveQuestResult {
@@ -59,6 +60,14 @@ export function usePersistentActiveQuest(): UsePersistentActiveQuestResult {
     const meta = loadActiveQuestMeta(user.id);
     setActiveQuest(meta ? questFromMeta(meta) : null);
     setHydrated(true);
+    if (meta) {
+      void syncQuestReminder({
+        questId: meta.questId,
+        questName: meta.questName,
+        startTimestamp: meta.startTimestamp,
+        startPhotoUrl: meta.startPhotoUrl,
+      });
+    }
   }, [status, user?.id]);
 
   const persistActiveQuest = useCallback(
@@ -73,6 +82,12 @@ export function usePersistentActiveQuest(): UsePersistentActiveQuestResult {
         startTimestamp: quest.startTimestamp,
         status: "active",
       });
+      void syncQuestReminder({
+        questId: quest.id,
+        questName: quest.questName,
+        startTimestamp: quest.startTimestamp,
+        startPhotoUrl,
+      });
     },
     [user?.id],
   );
@@ -80,6 +95,7 @@ export function usePersistentActiveQuest(): UsePersistentActiveQuestResult {
   const clearPersistedActiveQuest = useCallback(() => {
     setActiveQuest(null);
     if (user?.id) clearActiveQuestMeta(user.id);
+    void clearQuestReminder();
   }, [user?.id]);
 
   return {

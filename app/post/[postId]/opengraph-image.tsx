@@ -12,5 +12,10 @@ export default async function PostOpenGraphImage({
 }) {
   const { postId } = await params;
   const preview = await loadPostSharePreview(decodeURIComponent(postId));
-  return renderShareOgImage(preview);
+  return renderShareOgImage({
+    title: preview.title,
+    description: preview.description,
+    imageUrl: preview.imageUrl,
+    imageUrls: preview.imageUrls,
+  });
 }

@@ -22,83 +22,94 @@ async function readImageDataUrl(url: string): Promise<string | null> {
   }
 }
 
+function fallbackMark() {
+  return (
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        background: "#0b0b0b",
+        color: "#f4f4f4",
+        fontSize: 72,
+        fontWeight: 700,
+      }}
+    >
+      Truz
+      <span style={{ color: "#00ff66", marginLeft: 12 }}>•</span>
+    </div>
+  );
+}
+
 export async function renderShareOgImage(input: {
   title: string;
   description: string;
   imageUrl: string;
+  imageUrls?: string[];
 }): Promise<ImageResponse> {
-  const photo = await readImageDataUrl(input.imageUrl);
+  const requested = (input.imageUrls?.length ? input.imageUrls : [input.imageUrl]).filter(
+    (url) => url && !url.endsWith("/opengraph-image"),
+  );
+  const photos = (
+    await Promise.all(requested.slice(0, 2).map((url) => readImageDataUrl(url)))
+  ).filter((photo): photo is string => Boolean(photo));
 
-  return new ImageResponse(
-    (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          background: "#0b0b0b",
-          color: "#f4f4f4",
-        }}
-      >
-        {photo ? (
+  if (photos.length >= 2) {
+    return new ImageResponse(
+      (
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            display: "flex",
+            background: "#0b0b0b",
+          }}
+        >
           <img
-            src={photo}
+            src={photos[0]}
             alt=""
-            width={630}
+            width={600}
             height={630}
             style={{ objectFit: "cover" }}
           />
-        ) : (
-          <div
-            style={{
-              width: 630,
-              height: 630,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "#111111",
-              fontSize: 72,
-              fontWeight: 700,
-            }}
-          >
-            Truz
-            <span style={{ color: "#00ff66", marginLeft: 12 }}>•</span>
-          </div>
-        )}
+          <img
+            src={photos[1]}
+            alt=""
+            width={600}
+            height={630}
+            style={{ objectFit: "cover" }}
+          />
+        </div>
+      ),
+      shareOgSize,
+    );
+  }
+
+  if (photos.length === 1) {
+    return new ImageResponse(
+      (
         <div
           style={{
-            flex: 1,
+            width: "100%",
+            height: "100%",
             display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-            padding: "56px 48px",
+            background: "#0b0b0b",
           }}
         >
-          <div style={{ fontSize: 28, color: "#00ff66", marginBottom: 18 }}>Truz</div>
-          <div
-            style={{
-              fontSize: 42,
-              fontWeight: 700,
-              lineHeight: 1.35,
-              wordBreak: "break-word",
-            }}
-          >
-            {input.title}
-          </div>
-          <div
-            style={{
-              marginTop: 24,
-              fontSize: 26,
-              color: "#d4d4d4",
-              lineHeight: 1.45,
-              wordBreak: "break-word",
-            }}
-          >
-            {input.description}
-          </div>
+          <img
+            src={photos[0]}
+            alt=""
+            width={1200}
+            height={630}
+            style={{ objectFit: "cover" }}
+          />
         </div>
-      </div>
-    ),
-    shareOgSize,
-  );
+      ),
+      shareOgSize,
+    );
+  }
+
+  return new ImageResponse(fallbackMark(), shareOgSize);
 }

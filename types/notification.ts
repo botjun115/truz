@@ -3,7 +3,8 @@ export type NotificationType =
   | "follow"
   | "follow_request"
   | "follow_accepted"
-  | "like";
+  | "like"
+  | "quest_checkin";
 
 export interface AppNotification {
   id: string;

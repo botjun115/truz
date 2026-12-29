@@ -12,6 +12,7 @@ import { useCreateQuest } from "@/context/CreateQuestContext";
 import { useQuestContext } from "@/context/QuestContext";
 import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
 import { useAuthorPrivacy } from "@/hooks/useAuthorPrivacy";
+import { useConfirmOpenedNotification } from "@/hooks/useConfirmOpenedNotification";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
 import { useFollowingEntries } from "@/hooks/useFollowingEntries";
 import { useFollowingIds } from "@/hooks/useFollowingIds";
@@ -109,6 +110,7 @@ export function HomeFeed() {
   const { startEndFlow, startMomentFlow, momentPhotos } = useCreateQuest();
   const sharedPosts = useFeedPosts();
   const [avatarEpoch, setAvatarEpoch] = useState(0);
+  useConfirmOpenedNotification(true, { kind: "home", targetId: "home" });
 
   const authorIds = useMemo(
     () => sharedPosts.posts.map((post) => post.authorId),

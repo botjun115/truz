@@ -359,6 +359,7 @@ export async function deleteOwnAccount(uid: string): Promise<void> {
   await deleteActorNotifications(uid);
   await deleteDocument(`profileShares/${uid}`);
   await deleteDocument(`profileComments/${uid}`);
+  await deleteDocument(`questReminders/${uid}`);
   await deleteUserTree(uid);
   await deleteAuthUser(uid);
 }

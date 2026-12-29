@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ServerConfigError } from "@/lib/server/errors";
 import { FirebaseTokenError } from "@/lib/server/firebaseIdToken";
+import { relatedNotificationPhoto } from "@/lib/server/notificationPhoto";
 import { pushMessageForNotification } from "@/lib/server/pushMessage";
 import { verifyPushRequestUser } from "@/lib/server/pushAuth";
 import {
@@ -65,7 +66,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ sent: false, reason: "already-sent" });
     }
 
-    const message = pushMessageForNotification(notificationId, notification);
+    const imageUrl = await relatedNotificationPhoto({
+      type: notification.type,
+      actorId: notification.actorId,
+      postId: notification.postId,
+      recipientId,
+    });
+    const message = pushMessageForNotification(notificationId, notification, imageUrl);
     const subscriptions = await listPushSubscriptions(recipientId);
     let delivered = 0;
     let removed = 0;

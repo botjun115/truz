@@ -24,6 +24,7 @@ const NOTIFICATION_TYPES: readonly NotificationType[] = [
   "follow_request",
   "follow_accepted",
   "like",
+  "quest_checkin",
 ];
 
 const PENDING_OPEN_KEY = "truz-pending-notification-open";
@@ -31,7 +32,8 @@ const DELETE_BATCH_LIMIT = 400;
 
 export type NotificationOpenTarget =
   | { kind: "post"; targetId: string }
-  | { kind: "profile"; targetId: string };
+  | { kind: "profile"; targetId: string }
+  | { kind: "home"; targetId: string };
 
 type PendingNotificationOpen = NotificationOpenTarget & {
   notificationId: string;
@@ -93,6 +95,9 @@ export function notificationMessage(notification: AppNotification): string {
   if (notification.type === "follow_request") {
     return "フォローリクエストが届きました";
   }
+  if (notification.type === "quest_checkin") {
+    return notification.text.trim() || "ちゃんとやってる？";
+  }
   return "フォローリクエストを承認しました";
 }
 
@@ -101,6 +106,9 @@ export function notificationOpenTarget(
 ): NotificationOpenTarget | null {
   if (notification.type === "comment" || notification.type === "like") {
     return notification.postId ? { kind: "post", targetId: notification.postId } : null;
+  }
+  if (notification.type === "quest_checkin") {
+    return { kind: "home", targetId: "home" };
   }
   return notification.actorId ? { kind: "profile", targetId: notification.actorId } : null;
 }
@@ -337,7 +345,7 @@ export async function notificationDestinationExists(
 ): Promise<boolean> {
   const target = notificationOpenTarget(notification);
   if (!target) return false;
-  if (target.kind === "profile") return true;
+  if (target.kind === "profile" || target.kind === "home") return true;
   const postSnap = await getDoc(doc(db, COLLECTIONS.feed, target.targetId));
   return postSnap.exists();
 }
@@ -351,7 +359,7 @@ function readPendingNotificationOpen(): PendingNotificationOpen | null {
     if (
       typeof parsed.notificationId !== "string" ||
       !parsed.notificationId ||
-      (parsed.kind !== "post" && parsed.kind !== "profile") ||
+      (parsed.kind !== "post" && parsed.kind !== "profile" && parsed.kind !== "home") ||
       typeof parsed.targetId !== "string" ||
       !parsed.targetId
     ) {
