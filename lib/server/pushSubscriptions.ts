@@ -147,6 +147,12 @@ export async function listPushSubscriptions(uid: string): Promise<StoredPushSubs
   return subscriptions;
 }
 
+function deliveryIdForNotification(notificationId: string, createdAt: string): string {
+  return createHash("sha256")
+    .update(`${notificationId}:${createdAt.trim() || "unknown"}`)
+    .digest("hex");
+}
+
 export async function readStoredNotification(
   uid: string,
   notificationId: string,
@@ -156,6 +162,7 @@ export async function readStoredNotification(
   actorName: string;
   postId: string;
   text: string;
+  createdAt: string;
 } | null> {
   assertSafeUid(uid);
   if (!/^[A-Za-z0-9_-]{1,256}$/.test(notificationId)) return null;
@@ -170,16 +177,22 @@ export async function readStoredNotification(
     actorName: readStringField(document.fields, "actorName") || "ユーザー",
     postId: readStringField(document.fields, "postId"),
     text: readStringField(document.fields, "text"),
+    createdAt: readTimestampField(document.fields, "createdAt"),
   };
 }
 
-export async function claimPushDelivery(uid: string, notificationId: string): Promise<boolean> {
+export async function claimPushDelivery(
+  uid: string,
+  notificationId: string,
+  createdAt: string,
+): Promise<boolean> {
   assertSafeUid(uid);
   if (!/^[A-Za-z0-9_-]{1,256}$/.test(notificationId)) {
     throw new PushSubscriptionError(400, "invalid-notification", "通知を確認できませんでした。");
   }
+  const deliveryId = deliveryIdForNotification(notificationId, createdAt);
   try {
-    const result = await pushStoreCreate(`users/${uid}/pushDeliveries`, notificationId, {
+    const result = await pushStoreCreate(`users/${uid}/pushDeliveries`, deliveryId, {
       notificationId: stringField(notificationId),
       createdAt: timestampField(new Date().toISOString()),
     });
@@ -190,9 +203,15 @@ export async function claimPushDelivery(uid: string, notificationId: string): Pr
   }
 }
 
-export async function releasePushDelivery(uid: string, notificationId: string): Promise<void> {
+export async function releasePushDelivery(
+  uid: string,
+  notificationId: string,
+  createdAt: string,
+): Promise<void> {
   assertSafeUid(uid);
-  await pushStoreDelete(`users/${uid}/pushDeliveries/${notificationId}`);
+  await pushStoreDelete(
+    `users/${uid}/pushDeliveries/${deliveryIdForNotification(notificationId, createdAt)}`,
+  );
 }
 
 export async function hasPushSubscription(uid: string, endpoint: string): Promise<boolean> {

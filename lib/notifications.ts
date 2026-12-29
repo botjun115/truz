@@ -15,6 +15,7 @@ import {
 } from "firebase/firestore";
 import { COLLECTIONS, userNotificationsPath } from "@/lib/firebase/collections";
 import { requestPushDelivery } from "@/lib/push/deliver";
+import { claimProfileName, isUsableProfileName } from "@/lib/uniqueName";
 import type { AppNotification, NotificationType } from "@/types/notification";
 
 const NOTIFICATION_TYPES: readonly NotificationType[] = [
@@ -119,10 +120,14 @@ async function writeNotification(
   if (!recipientId || !payload.actorId || recipientId === payload.actorId) {
     return { created: false, notificationId: null };
   }
+  const actorName = payload.actorName.trim().slice(0, 30) || "ユーザー";
+  if (isUsableProfileName(actorName)) {
+    await claimProfileName(db, actorName, payload.actorId);
+  }
   const data = {
     type: payload.type,
     actorId: payload.actorId,
-    actorName: payload.actorName.trim().slice(0, 40) || "ユーザー",
+    actorName,
     postId: payload.postId,
     text: payload.text.trim().slice(0, 500),
     read: false,

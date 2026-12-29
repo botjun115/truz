@@ -33,7 +33,7 @@ export async function likePost(input: {
   }
 
   const profile = loadProfile();
-  const actorName = (profile.name.trim() || "あなた").slice(0, 40);
+  const actorName = (profile.name.trim() || "あなた").slice(0, 30);
   await claimProfileName(db, actorName, userId);
   const likeRef = doc(db, COLLECTIONS.likes, likeDocId(postId, userId));
   const existing = await getDoc(likeRef);

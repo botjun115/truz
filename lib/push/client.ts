@@ -167,6 +167,26 @@ export async function readPushClientState(): Promise<PushClientState> {
   };
 }
 
+async function subscribeWithPermission(permission: NotificationPermission): Promise<void> {
+  if (permission !== "granted") return;
+
+  const vapidPublicKey = readVapidPublicKey();
+  if (!vapidPublicKey || !auth.currentUser) return;
+
+  const registration = await registerPushServiceWorker();
+  await navigator.serviceWorker.ready;
+
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: vapidPublicKeyToUint8Array(vapidPublicKey) as BufferSource,
+    });
+  }
+  await saveSubscriptionOnServer(subscription);
+  automaticPushReady = true;
+}
+
 export async function subscribeToPushNotifications(): Promise<void> {
   const support = readPushSupport();
   if (!support.supported) {
@@ -187,34 +207,67 @@ export async function subscribeToPushNotifications(): Promise<void> {
     );
   }
 
-  const registration = await registerPushServiceWorker();
-  await navigator.serviceWorker.ready;
-
-  const applicationServerKey = vapidPublicKeyToUint8Array(vapidPublicKey);
-  let subscription = await registration.pushManager.getSubscription();
-  if (!subscription) {
-    try {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: applicationServerKey as BufferSource,
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      if (message.includes("push service not available") || message.includes("push service error")) {
-        throw new PushClientError(
-          "このブラウザではプッシュ通知を利用できません。AndroidではChrome、iPhoneではホーム画面に追加したTruzで許可してください。",
-        );
-      }
-      throw new PushClientError("プッシュ通知を登録できませんでした。");
-    }
-  }
-
   try {
-    await saveSubscriptionOnServer(subscription);
+    await subscribeWithPermission(permission);
   } catch (error) {
-    await subscription.unsubscribe().catch(() => undefined);
-    throw error;
+    const message = error instanceof Error ? error.message : "";
+    if (message.includes("push service not available") || message.includes("push service error")) {
+      throw new PushClientError(
+        "このブラウザではプッシュ通知を利用できません。AndroidではChrome、iPhoneではホーム画面に追加したTruzを使ってください。",
+      );
+    }
+    if (error instanceof PushClientError) throw error;
+    throw new PushClientError("プッシュ通知を登録できませんでした。");
   }
+}
+
+export async function syncExistingPushSubscription(): Promise<void> {
+  const support = readPushSupport();
+  if (!support.supported || readNotificationPermission() !== "granted") return;
+  try {
+    await subscribeWithPermission("granted");
+  } catch {
+    // Keep in-app notifications working even if background Push cannot be restored.
+  }
+}
+
+let automaticPushBusy = false;
+let automaticPushReady = false;
+
+export async function enablePushAutomatically(): Promise<void> {
+  if (automaticPushBusy || automaticPushReady) return;
+  const support = readPushSupport();
+  if (!support.supported || !readVapidPublicKey() || !auth.currentUser) return;
+
+  const current = readNotificationPermission();
+  if (current === "denied" || current === "unsupported") return;
+
+  automaticPushBusy = true;
+  try {
+    const permission =
+      current === "granted" ? "granted" : await Notification.requestPermission();
+    await subscribeWithPermission(permission);
+    if (permission === "granted") automaticPushReady = true;
+  } catch {
+    // Keep in-app notifications working even if background Push cannot be enabled.
+  } finally {
+    automaticPushBusy = false;
+  }
+}
+
+export function bindAutomaticPushEnable(): () => void {
+  if (typeof window === "undefined") return () => undefined;
+
+  const onGesture = () => {
+    void enablePushAutomatically();
+  };
+
+  window.addEventListener("pointerdown", onGesture, { passive: true });
+  window.addEventListener("keydown", onGesture);
+  return () => {
+    window.removeEventListener("pointerdown", onGesture);
+    window.removeEventListener("keydown", onGesture);
+  };
 }
 
 export async function unsubscribeFromPushNotifications(): Promise<void> {

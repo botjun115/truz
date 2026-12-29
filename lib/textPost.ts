@@ -13,7 +13,7 @@ import { COLLECTIONS } from "@/lib/firebase/collections";
 import { MAX_MOMENT_CARDS } from "@/types/capture";
 
 export const TEXT_POST_MAX_LENGTH = 500;
-export const AUTHOR_NAME_MAX_LENGTH = 40;
+export const AUTHOR_NAME_MAX_LENGTH = 30;
 
 export interface TextPost {
   id: string;

@@ -2,7 +2,12 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { registerPushServiceWorker } from "@/lib/push/client";
+import { useAuth } from "@/context/AuthContext";
+import {
+  bindAutomaticPushEnable,
+  registerPushServiceWorker,
+  syncExistingPushSubscription,
+} from "@/lib/push/client";
 
 function safeAppUrl(value: unknown): string | null {
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) {
@@ -22,6 +27,13 @@ function safeAppUrl(value: unknown): string | null {
 
 export function ServiceWorkerRegister() {
   const router = useRouter();
+  const { user, status } = useAuth();
+
+  useEffect(() => {
+    if (status !== "authenticated" || !user) return;
+    void syncExistingPushSubscription();
+    return bindAutomaticPushEnable();
+  }, [status, user]);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;

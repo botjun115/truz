@@ -60,7 +60,7 @@ export async function POST(request: Request) {
       return errorResponse(403, "forbidden", "この通知は送信できません。");
     }
 
-    const claimed = await claimPushDelivery(recipientId, notificationId);
+    const claimed = await claimPushDelivery(recipientId, notificationId, notification.createdAt);
     if (!claimed) {
       return NextResponse.json({ sent: false, reason: "already-sent" });
     }
@@ -84,7 +84,7 @@ export async function POST(request: Request) {
       }
     }
     if (delivered === 0) {
-      await releasePushDelivery(recipientId, notificationId);
+      await releasePushDelivery(recipientId, notificationId, notification.createdAt);
     }
     return NextResponse.json({ sent: delivered > 0, delivered, removed });
   } catch (error) {

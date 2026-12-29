@@ -125,7 +125,7 @@ export async function followUser(
     await setDoc(doc(db, COLLECTIONS.followRequests, followRequestDocId(viewerId, targetId)), {
       fromId: viewerId,
       toId: targetId,
-      fromName: viewerName.trim().slice(0, 40) || "ユーザー",
+      fromName: viewerName.trim().slice(0, 30) || "ユーザー",
       createdAt: serverTimestamp(),
     });
     await notifyQuietly(() =>

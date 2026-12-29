@@ -10,12 +10,6 @@ import {
   setNotificationSoundEnabled,
   subscribeNotificationSoundSetting,
 } from "@/lib/notificationSound";
-import {
-  readPushClientState,
-  subscribeToPushNotifications,
-  unsubscribeFromPushNotifications,
-  type PushClientState,
-} from "@/lib/push/client";
 import { NavigationBar } from "@/components/Navigation/NavigationBar";
 import { useAuth } from "@/context/AuthContext";
 import { applyTheme, useUserProfile } from "@/hooks/useUserProfile";
@@ -38,9 +32,6 @@ export function SettingsScreen() {
   const [isPrivate, setIsPrivate] = useState(false);
   const [notificationSound, setNotificationSound] = useState(true);
   const [theme, setThemeState] = useState<ProfileThemePreference>("dark");
-  const [pushState, setPushState] = useState<PushClientState | null>(null);
-  const [pushBusy, setPushBusy] = useState(false);
-  const [pushError, setPushError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,30 +50,6 @@ export function SettingsScreen() {
     return subscribeNotificationSoundSetting(() => {
       setNotificationSound(isNotificationSoundEnabled());
     });
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    void readPushClientState()
-      .then((state) => {
-        if (!cancelled) setPushState(state);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setPushState({
-            supportMessage: "プッシュ通知の状態を確認できませんでした。",
-            supported: false,
-            permission: "unsupported",
-            vapidConfigured: false,
-            browserSubscribed: false,
-            savedOnServer: false,
-            statusLabel: "プッシュ通知の状態を確認できませんでした。",
-          });
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
   useEffect(() => {
@@ -124,48 +91,6 @@ export function SettingsScreen() {
       );
     } finally {
       setLinkingEmail(false);
-    }
-  };
-
-  const refreshPushState = async () => {
-    setPushState(await readPushClientState());
-  };
-
-  const handleEnablePush = async () => {
-    if (pushBusy) return;
-    setPushBusy(true);
-    setPushError(null);
-    try {
-      await subscribeToPushNotifications();
-      await refreshPushState();
-    } catch (pushSubscribeError) {
-      setPushError(
-        pushSubscribeError instanceof Error
-          ? pushSubscribeError.message
-          : "プッシュ通知を有効にできませんでした。",
-      );
-      await refreshPushState().catch(() => undefined);
-    } finally {
-      setPushBusy(false);
-    }
-  };
-
-  const handleDisablePush = async () => {
-    if (pushBusy) return;
-    setPushBusy(true);
-    setPushError(null);
-    try {
-      await unsubscribeFromPushNotifications();
-      await refreshPushState();
-    } catch (pushUnsubscribeError) {
-      setPushError(
-        pushUnsubscribeError instanceof Error
-          ? pushUnsubscribeError.message
-          : "プッシュ通知を解除できませんでした。",
-      );
-      await refreshPushState().catch(() => undefined);
-    } finally {
-      setPushBusy(false);
     }
   };
 
@@ -312,43 +237,6 @@ export function SettingsScreen() {
               }`}
             />
           </button>
-        </section>
-
-        <section className="space-y-3">
-          <div>
-            <SectionLabel>プッシュ通知</SectionLabel>
-            <p className="mt-1 text-xs text-faint">
-              アプリを閉じているときも、許可した場合だけ通知を受け取ります。
-            </p>
-          </div>
-          <p className="text-sm text-ink">
-            {pushState?.statusLabel ?? "プッシュ通知の状態を確認しています…"}
-          </p>
-          {pushState?.supported ? (
-            <p className="text-xs text-faint">{pushState.supportMessage}</p>
-          ) : null}
-          {pushError ? (
-            <p className="rounded-control bg-danger/15 px-3 py-2 text-sm text-danger">{pushError}</p>
-          ) : null}
-          {pushState?.browserSubscribed ? (
-            <button
-              type="button"
-              disabled={pushBusy}
-              onClick={() => void handleDisablePush()}
-              className="inline-flex h-11 items-center justify-center rounded-control border border-line bg-surface px-4 text-sm font-semibold text-ink disabled:opacity-60"
-            >
-              {pushBusy ? "解除中…" : "プッシュ通知を解除"}
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={pushBusy || pushState?.supported !== true}
-              onClick={() => void handleEnablePush()}
-              className="inline-flex h-11 items-center justify-center rounded-control border border-line bg-surface px-4 text-sm font-semibold text-ink disabled:opacity-60"
-            >
-              {pushBusy ? "確認中…" : "プッシュ通知を許可"}
-            </button>
-          )}
         </section>
 
         <section className="flex items-center justify-between">

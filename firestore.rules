@@ -109,6 +109,58 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/usernames/$(normalizedAuthorName(name))).data.uid == request.auth.uid;
     }
 
+    function validNotificationWrite(userId) {
+      return signedIn()
+        && request.auth.uid != userId
+        && request.resource.data.keys().hasOnly([
+          "type",
+          "actorId",
+          "actorName",
+          "postId",
+          "text",
+          "read",
+          "createdAt"
+        ])
+        && request.resource.data.actorId == request.auth.uid
+        && request.resource.data.actorName is string
+        && request.resource.data.actorName.size() > 0
+        && request.resource.data.actorName.size() <= 30
+        && ownsAuthorName(request.resource.data.actorName)
+        && request.resource.data.postId is string
+        && request.resource.data.postId.size() <= 128
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 500
+        && request.resource.data.read == false
+        && request.resource.data.createdAt == request.time
+        && (
+          (
+            request.resource.data.type == "comment"
+            && request.resource.data.postId.size() > 0
+            && exists(/databases/$(database)/documents/feed/$(request.resource.data.postId))
+            && get(/databases/$(database)/documents/feed/$(request.resource.data.postId)).data.authorId == userId
+          )
+          || (
+            request.resource.data.type == "follow"
+            && exists(/databases/$(database)/documents/follows/$(request.auth.uid + "_" + userId))
+          )
+          || (
+            request.resource.data.type == "follow_request"
+            && exists(/databases/$(database)/documents/followRequests/$(request.auth.uid + "_" + userId))
+          )
+          || (
+            request.resource.data.type == "follow_accepted"
+            && exists(/databases/$(database)/documents/follows/$(userId + "_" + request.auth.uid))
+          )
+          || (
+            request.resource.data.type == "like"
+            && request.resource.data.postId.size() > 0
+            && exists(/databases/$(database)/documents/feed/$(request.resource.data.postId))
+            && get(/databases/$(database)/documents/feed/$(request.resource.data.postId)).data.authorId == userId
+            && exists(/databases/$(database)/documents/likes/$(request.resource.data.postId + "_" + request.auth.uid))
+          )
+        );
+    }
+
     function validQuestMedia(data) {
       return isR2Url(data.startPhotoUrl)
         && isR2Url(data.endPhotoUrl)
@@ -166,66 +218,27 @@ service cloud.firestore {
       match /notifications/{notificationId} {
         allow read: if signedIn() && request.auth.uid == userId;
 
-        allow create: if signedIn()
-          && request.auth.uid != userId
-          && request.resource.data.keys().hasOnly([
-            "type",
-            "actorId",
-            "actorName",
-            "postId",
-            "text",
-            "read",
-            "createdAt"
-          ])
-          && request.resource.data.actorId == request.auth.uid
-          && request.resource.data.actorName is string
-          && request.resource.data.actorName.size() > 0
-          && request.resource.data.actorName.size() <= 40
-          && ownsAuthorName(request.resource.data.actorName)
-          && request.resource.data.postId is string
-          && request.resource.data.postId.size() <= 128
-          && request.resource.data.text is string
-          && request.resource.data.text.size() <= 500
-          && request.resource.data.read == false
-          && request.resource.data.createdAt == request.time
-          && (
-            (
-              request.resource.data.type == "comment"
-              && request.resource.data.postId.size() > 0
-              && exists(/databases/$(database)/documents/feed/$(request.resource.data.postId))
-              && get(/databases/$(database)/documents/feed/$(request.resource.data.postId)).data.authorId == userId
-            )
-            || (
-              request.resource.data.type == "follow"
-              && exists(/databases/$(database)/documents/follows/$(request.auth.uid + "_" + userId))
-            )
-            || (
-              request.resource.data.type == "follow_request"
-              && exists(/databases/$(database)/documents/followRequests/$(request.auth.uid + "_" + userId))
-            )
-            || (
-              request.resource.data.type == "follow_accepted"
-              && exists(/databases/$(database)/documents/follows/$(userId + "_" + request.auth.uid))
-            )
-            || (
-              request.resource.data.type == "like"
-              && request.resource.data.postId.size() > 0
-              && exists(/databases/$(database)/documents/feed/$(request.resource.data.postId))
-              && get(/databases/$(database)/documents/feed/$(request.resource.data.postId)).data.authorId == userId
-              && exists(/databases/$(database)/documents/likes/$(request.resource.data.postId + "_" + request.auth.uid))
-            )
-          );
+        allow create: if validNotificationWrite(userId);
 
-        allow update: if signedIn()
-          && request.auth.uid == userId
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["read"])
-          && request.resource.data.read == true
-          && request.resource.data.type == resource.data.type
-          && request.resource.data.actorId == resource.data.actorId
-          && request.resource.data.actorName == resource.data.actorName
-          && request.resource.data.postId == resource.data.postId
-          && request.resource.data.text == resource.data.text
-          && request.resource.data.createdAt == resource.data.createdAt;
+        allow update: if (
+            signedIn()
+            && request.auth.uid == userId
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["read"])
+            && request.resource.data.read == true
+            && request.resource.data.type == resource.data.type
+            && request.resource.data.actorId == resource.data.actorId
+            && request.resource.data.actorName == resource.data.actorName
+            && request.resource.data.postId == resource.data.postId
+            && request.resource.data.text == resource.data.text
+            && request.resource.data.createdAt == resource.data.createdAt
+          )
+          || (
+            validNotificationWrite(userId)
+            && resource.data.actorId == request.auth.uid
+            && request.resource.data.actorId == resource.data.actorId
+            && request.resource.data.type == resource.data.type
+            && request.resource.data.postId == resource.data.postId
+          );
 
         allow delete: if signedIn() && request.auth.uid == userId;
       }
