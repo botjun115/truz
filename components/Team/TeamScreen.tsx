@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Header } from "@/components/Header/Header";
 import { NavigationBar } from "@/components/Navigation/NavigationBar";
-import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
 import { TeamGoalEditor } from "@/components/Team/TeamGoalEditor";
 import { TeamInviteSheet } from "@/components/Team/TeamInviteSheet";
+import { TeamMemberStatusList } from "@/components/Team/TeamMemberStatusList";
+import { TeamProofRecorder } from "@/components/Team/TeamProofRecorder";
 import { ROUTES } from "@/constants/routes";
 import { useAuth } from "@/context/AuthContext";
 import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
@@ -14,9 +15,10 @@ import { useUserProfile } from "@/hooks/useUserProfile";
 import { db } from "@/lib/firebase/firebase";
 import { loadUserDisplayNames } from "@/lib/follows";
 import { tokyoDateParts } from "@/lib/questCheckin";
+import { subscribeTeamCompletions } from "@/lib/teamCompletions";
 import { setTeamDailyGoal, subscribeTeamDay, teamSetterId, tokyoDayNumber } from "@/lib/teamDays";
 import { inviteFollowedUser, leaveTeam, loadInvitableFollows, subscribeTeam } from "@/lib/teams";
-import type { Team, TeamDay } from "@/types/team";
+import type { Team, TeamCompletion, TeamDay } from "@/types/team";
 
 export function TeamScreen({ teamId }: { teamId: string }) {
   const router = useRouter();
@@ -25,6 +27,7 @@ export function TeamScreen({ teamId }: { teamId: string }) {
   const uid = user?.id ?? null;
   const [team, setTeam] = useState<Team | null>(null);
   const [day, setDay] = useState<TeamDay | null>(null);
+  const [completions, setCompletions] = useState<Record<string, TeamCompletion>>({});
   const [memberNames, setMemberNames] = useState<Record<string, string>>({});
   const [namesReady, setNamesReady] = useState(false);
   const [invitees, setInvitees] = useState<Array<{ id: string; name: string }>>([]);
@@ -102,7 +105,23 @@ export function TeamScreen({ teamId }: { teamId: string }) {
     );
   }, [teamId, today, uid]);
 
+  const memberKey = team?.memberIds.join(",") ?? "";
+
+  useEffect(() => {
+    if (!uid || !teamId || !memberKey) return;
+    return subscribeTeamCompletions(
+      db,
+      teamId,
+      today,
+      memberKey.split(","),
+      (next) => setCompletions(next),
+      () => setError("今日の達成を読み込めませんでした。"),
+    );
+  }, [memberKey, teamId, today, uid]);
+
   const screenLoading = Boolean(uid) && (loading || (Boolean(team) && !namesReady));
+  const selfCompleted = Boolean(uid && completions[uid]);
+  const canRecord = Boolean(uid && day?.goal && !selfCompleted);
 
   const memberLabel = (memberId: string): string => {
     if (memberNames[memberId]) return memberNames[memberId];
@@ -220,31 +239,21 @@ export function TeamScreen({ teamId }: { teamId: string }) {
               <p className="text-sm leading-6 text-soft">今日の担当者が目標を決めます。</p>
             )}
 
-            <section>
-              <h2 className="mb-3 font-mono text-xs font-semibold uppercase tracking-widest text-soft">
-                メンバー
-              </h2>
-              <ul className="flex flex-col">
-                {team.memberOrder.map((memberId) => (
-                  <li key={memberId} className="flex items-center gap-3 py-3">
-                    <ProfileAvatar
-                      name={memberLabel(memberId) || "ユーザー"}
-                      avatarDataUrl={avatars[memberId] ?? null}
-                      size={44}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[16px] font-bold text-ink">
-                        {memberLabel(memberId)}
-                      </span>
-                      <span className="block text-[13px] text-soft">
-                        {memberId === team.ownerId ? "作成者" : "メンバー"}
-                        {memberId === setterId ? " · 今日の担当" : ""}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <TeamProofRecorder teamId={team.id} canRecord={canRecord} />
+            {selfCompleted ? (
+              <p className="text-sm leading-6 text-soft">今日の達成動画を保存しました。</p>
+            ) : null}
+            {!day?.goal ? (
+              <p className="text-sm leading-6 text-soft">今日の目標が決まると達成を録画できます。</p>
+            ) : null}
+
+            <TeamMemberStatusList
+              team={team}
+              setterId={setterId}
+              memberLabel={memberLabel}
+              avatars={avatars}
+              completions={completions}
+            />
 
             {uid && team.ownerId !== uid ? (
               <button
