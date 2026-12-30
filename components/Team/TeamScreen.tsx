@@ -16,6 +16,7 @@ import { useUserProfile } from "@/hooks/useUserProfile";
 import { db } from "@/lib/firebase/firebase";
 import { loadUserDisplayNames } from "@/lib/follows";
 import { tokyoDateParts } from "@/lib/questCheckin";
+import { formatTeamLevel } from "@/lib/teamLevel";
 import { subscribeTeamCompletions } from "@/lib/teamCompletions";
 import { setTeamDailyGoal, subscribeTeamDay, teamSetterId, tokyoDayNumber } from "@/lib/teamDays";
 import { inviteFollowedUser, leaveTeam, loadInvitableFollows, subscribeTeam } from "@/lib/teams";
@@ -219,7 +220,7 @@ export function TeamScreen({ teamId }: { teamId: string }) {
           <>
             <section>
               <p className="font-mono text-xs font-semibold uppercase tracking-widest text-soft">
-                レベル {team.level}
+                レベル {formatTeamLevel(team.level)}
               </p>
               <p className="mt-3 text-sm text-soft">今日の担当</p>
               <p className="mt-1 text-[16px] font-bold text-ink">

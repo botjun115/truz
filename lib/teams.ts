@@ -25,6 +25,7 @@ import {
 import { loadUserDisplayNames } from "@/lib/follows";
 import { notifyQuietly, notifyTeamInvite } from "@/lib/notifications";
 import { tokyoDateParts } from "@/lib/questCheckin";
+import { normalizeTeamLevel } from "@/lib/teamLevel";
 import { TEAM_INITIAL_LEVEL } from "@/types/team";
 import type { Team, TeamInvite } from "@/types/team";
 
@@ -130,7 +131,7 @@ export function readTeam(id: string, data: Record<string, unknown>): Team | null
   const memberIds = readStringList(data.memberIds);
   const memberOrder = readStringList(data.memberOrder);
   if (memberIds.length === 0 || memberOrder.length === 0) return null;
-  const level = typeof data.level === "number" && Number.isInteger(data.level) ? data.level : TEAM_INITIAL_LEVEL;
+  const level = normalizeTeamLevel(data.level);
   const levelUpdatedOn =
     typeof data.levelUpdatedOn === "string" && data.levelUpdatedOn ? data.levelUpdatedOn : "";
   return {

@@ -11,6 +11,7 @@ import {
   teamRemindSelfNotificationId,
   writeTeamServerNotification,
 } from "@/lib/server/teamNotifications";
+import { applyTeamLevelForMorning } from "@/lib/server/teamLevel";
 import {
   pushStoreGet,
   pushStoreList,
@@ -78,6 +79,10 @@ export async function sendTeamReminders(slot: TeamReminderSlot): Promise<{
     if (!teamId || memberIds.length === 0) {
       skipped += 1;
       continue;
+    }
+
+    if (slot === "0700") {
+      await applyTeamLevelForMorning({ teamId, memberIds, nowMs: now });
     }
 
     const day = await pushStoreGet(`teamDays/${teamDayDocId(teamId, date)}`);

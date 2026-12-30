@@ -262,11 +262,20 @@ export async function pushStoreList(collectionPath: string): Promise<PushFiresto
 export async function pushStorePatch(
   path: string,
   fields: Record<string, unknown>,
+  updateMask?: string[],
 ): Promise<void> {
-  const response = await storeFetch(path, {
-    method: "PATCH",
-    body: JSON.stringify({ fields }),
-  });
+  const maskQuery =
+    updateMask && updateMask.length > 0
+      ? `?${updateMask.map((field) => `updateMask.fieldPaths=${encodeURIComponent(field)}`).join("&")}`
+      : "";
+  const response = await storeFetch(
+    path,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ fields }),
+    },
+    maskQuery,
+  );
   if (!response.ok) {
     throw new ServerConfigError("Push Firestore write failed.", "push-store-unavailable");
   }
