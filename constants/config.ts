@@ -1,8 +1,11 @@
 import type { ShareTarget } from "@/types/share";
 import type { SupportReactionType } from "@/types/reaction";
 
-export const APP_NAME = "Truz";
-export const APP_TAGLINE = "努力は証明できる。";
+export const APP_NAME = "Litras";
+export const APP_NAME_READING = "ラトラス";
+export const APP_TAGLINE = "人生のすべての道を記録";
+export const APP_DESCRIPTION =
+  "Litras（ラトラス）は、人生のさまざまな軌跡を記録し、共有するSNSです。";
 
 export const RECORD_DURATION_MS = 3000;
 export const MAX_QUEST_NAME_LENGTH = 40;

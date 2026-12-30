@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Settings } from "lucide-react";
+import { Settings } from "lucide-react";
 import { PhotoLightbox } from "@/components/Media/PhotoLightbox";
 import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
 import { ShareButton } from "@/components/Share/ShareButton";
@@ -22,7 +22,6 @@ export interface ProfileHeaderProps {
   followerCount?: number;
   shareCount?: number;
   commentCount?: number;
-  showBack?: boolean;
 }
 
 export function ProfileHeader({
@@ -35,7 +34,6 @@ export function ProfileHeader({
   followerCount = 0,
   shareCount = 0,
   commentCount = 0,
-  showBack = false,
 }: ProfileHeaderProps) {
   const router = useRouter();
   const level = profileLevel({ durationMs, followerCount, shareCount, commentCount });
@@ -68,17 +66,6 @@ export function ProfileHeader({
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/25" />
 
         <div className="pointer-events-none relative z-10 flex items-center gap-3 px-[calc(1cm-0.4mm)] pb-[calc(1cm-0.4mm)] pt-[calc(env(safe-area-inset-top)+1cm-0.4mm)]">
-          {showBack ? (
-            <button
-              type="button"
-              onClick={() => router.back()}
-              aria-label="戻る"
-              className="pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm"
-            >
-              <ChevronLeft size={20} />
-            </button>
-          ) : null}
-
           <div className="flex min-w-0 flex-1 items-center gap-3">
             {avatarUrl ? (
               <button
@@ -102,13 +89,16 @@ export function ProfileHeader({
                 className="border-2 border-white/80 shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
               />
             )}
-            <h1 className="truncate text-xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)]">
+            <h1
+              className={`min-w-0 text-xl font-bold leading-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)] ${
+                isOwnProfile ? "truncate" : "break-words"
+              }`}
+            >
               {profile.name}
             </h1>
           </div>
 
           <div className="pointer-events-auto flex shrink-0 items-center gap-2">
-            {action}
             <ShareButton
               payload={profileSharePayload({
                 userId: profile.id,
@@ -166,6 +156,8 @@ export function ProfileHeader({
           >
             プロフィールを編集
           </button>
+        ) : action ? (
+          <div className="mt-4">{action}</div>
         ) : null}
       </div>
       {lightbox ? (

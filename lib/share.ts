@@ -21,7 +21,7 @@ export function absoluteAppUrl(path: string): string {
 }
 
 export function postShareUrl(postId: string): string {
-  return `${absoluteAppUrl(ROUTES.post(postId))}?og=${SHARE_PREVIEW_VERSION}`;
+  return absoluteAppUrl(ROUTES.sharePost(postId));
 }
 
 export function postSharePayload(input: {

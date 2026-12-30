@@ -17,7 +17,7 @@ export function pushMessageForNotification(
   notification: PushNotificationRecord,
   imageUrl?: string | null,
 ): { title: string; body: string; url: string; tag: string; image?: string } {
-  const title = notification.actorName.trim().slice(0, 40) || "Truz";
+  const title = notification.actorName.trim().slice(0, 40) || "Litras";
   let body = "新しい通知があります";
   let url = "/notifications";
   if (notification.type === "comment") {

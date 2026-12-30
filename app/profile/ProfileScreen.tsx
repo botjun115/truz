@@ -20,6 +20,7 @@ import { useConfirmOpenedNotification } from "@/hooks/useConfirmOpenedNotificati
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { db } from "@/lib/firebase/firebase";
 import { canViewAuthorPosts, loadUserPrivacy } from "@/lib/privacy";
+import { loadUserDisplayNames } from "@/lib/follows";
 import { loadUserCover, resolveOwnAvatarUrl, resolveOwnCoverUrl } from "@/lib/publicAvatar";
 import { questDurationTotalMs } from "@/lib/profileLevel";
 import { isQuestFeedPost } from "@/lib/textPost";
@@ -50,6 +51,9 @@ export function ProfileScreen({ userId }: { userId?: string }) {
   const [viewedIsPrivate, setViewedIsPrivate] = useState(false);
   const [privacyLoaded, setPrivacyLoaded] = useState(false);
   const [viewedCoverUrl, setViewedCoverUrl] = useState<string | null>(null);
+  const [viewedNameState, setViewedNameState] = useState<{ userId: string; name: string } | null>(
+    null,
+  );
   const myPostsFromFeed = useMemo(
     () => posts.filter((post) => viewedUserId !== null && post.authorId === viewedUserId),
     [posts, viewedUserId],
@@ -105,6 +109,27 @@ export function ProfileScreen({ userId }: { userId?: string }) {
       cancelled = true;
     };
   }, [viewedUserId, isOwnProfile]);
+  useEffect(() => {
+    if (!viewedUserId || isOwnProfile) return;
+    let cancelled = false;
+    void loadUserDisplayNames(db, [viewedUserId])
+      .then((names) => {
+        if (!cancelled) {
+          setViewedNameState({
+            userId: viewedUserId,
+            name: names[viewedUserId] ?? "ユーザー",
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setViewedNameState({ userId: viewedUserId, name: "ユーザー" });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewedUserId, isOwnProfile]);
   const viewedProfile = useMemo<UserProfile>(() => {
     if (isOwnProfile || !userId) {
       return {
@@ -114,17 +139,20 @@ export function ProfileScreen({ userId }: { userId?: string }) {
       };
     }
     const namedPost = myPostsFromFeed.find((post) => post.authorName.trim().length > 0);
+    const viewedName =
+      viewedNameState?.userId === userId ? viewedNameState.name : "";
+    const reservedName = viewedName && viewedName !== "ユーザー" ? viewedName : "";
     return {
       ...profile,
       id: userId,
-      name: namedPost?.authorName ?? "ユーザー",
+      name: reservedName || namedPost?.authorName || viewedName || "ユーザー",
       bio: "",
       avatarDataUrl:
         publicAvatars[userId] ??
         (user?.id === userId ? resolveOwnAvatarUrl(profile) : null),
       coverDataUrl: viewedCoverUrl,
     };
-  }, [isOwnProfile, userId, profile, myPostsFromFeed, publicAvatars, user?.id, viewedCoverUrl]);
+  }, [isOwnProfile, userId, profile, myPostsFromFeed, publicAvatars, user?.id, viewedCoverUrl, viewedNameState]);
   const myPosts = useMemo(
     () => quests.filter((quest) => quest.startPhoto !== null),
     [quests],
@@ -192,7 +220,6 @@ export function ProfileScreen({ userId }: { userId?: string }) {
           followerCount={levelStats.followerCount}
           shareCount={levelStats.shareCount}
           commentCount={levelStats.commentCount}
-          showBack={Boolean(userId) && !isOwnProfile}
           action={
             !isOwnProfile && user && viewedUserId ? (
               <FollowButton
@@ -200,6 +227,7 @@ export function ProfileScreen({ userId }: { userId?: string }) {
                 viewerName={profile.name}
                 targetId={viewedUserId}
                 targetIsPrivate={privacyLoaded && viewedIsPrivate}
+                fullWidth
               />
             ) : null
           }

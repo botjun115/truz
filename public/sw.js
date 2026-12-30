@@ -1,4 +1,4 @@
-const DEFAULT_TITLE = "Truz";
+const DEFAULT_TITLE = "Litras";
 const DEFAULT_BODY = "新しい通知があります";
 const DEFAULT_URL = "/notifications";
 

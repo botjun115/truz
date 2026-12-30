@@ -21,11 +21,11 @@ export interface ShareSuccessOverlayProps {
 function buildShareData(questName?: string, shareUrl?: string) {
   const name = questName?.trim();
   const text = name
-    ? `Truzで「${name}」を達成しました！`
-    : "Truzで挑戦を達成しました！";
+    ? `Litrasで「${name}」を達成しました！`
+    : "Litrasで挑戦を達成しました！";
   const url =
     shareUrl ?? (typeof window !== "undefined" ? window.location.origin : "https://truz.app");
-  return { title: name ? `${name}の投稿` : "Truzの投稿", text, url };
+  return { title: name ? `${name}の投稿` : "Litrasの投稿", text, url };
 }
 
 export function ShareSuccessOverlay({ open, onDone, questName, shareUrl }: ShareSuccessOverlayProps) {

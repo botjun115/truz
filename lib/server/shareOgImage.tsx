@@ -37,7 +37,7 @@ function fallbackMark() {
         fontWeight: 700,
       }}
     >
-      Truz
+      Litras
       <span style={{ color: "#00ff66", marginLeft: 12 }}>•</span>
     </div>
   );

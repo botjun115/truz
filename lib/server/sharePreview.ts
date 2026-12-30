@@ -12,7 +12,7 @@ import {
 
 const R2_PUBLIC_PREFIX = "https://pub-fe540460f66949e39ed706f73b6a2af5.r2.dev/";
 const SITE_DESCRIPTION =
-  "Truzは、努力を記録するSNSです。加工なしで挑戦を開始から終了まで残し、日々の努力を共有できます。";
+  "Litras（ラトラス）は、人生のさまざまな軌跡を記録し、共有するSNSです。";
 
 export interface SharePreview {
   title: string;
@@ -56,7 +56,7 @@ function clip(text: string, max: number): string {
   return `${trimmed.slice(0, max - 1)}…`;
 }
 
-function fallbackPreview(path: string, title = "Truz"): SharePreview {
+function fallbackPreview(path: string, title = "Litras"): SharePreview {
   return {
     title,
     description: SITE_DESCRIPTION,
@@ -74,7 +74,7 @@ export function sharePreviewMetadata(preview: SharePreview): Metadata {
     width: 1200,
     height: 630,
     type: "image/png",
-    alt: preview.type === "profile" ? "Truzのプロフィール" : "Truzの投稿",
+    alt: preview.type === "profile" ? "Litrasのプロフィール" : "Litrasの投稿",
   };
   return {
     title: preview.title,
@@ -83,7 +83,7 @@ export function sharePreviewMetadata(preview: SharePreview): Metadata {
       title: preview.title,
       description: preview.description,
       url: preview.url,
-      siteName: "Truz",
+      siteName: "Litras",
       locale: "ja_JP",
       type: preview.type === "profile" ? "profile" : preview.type === "article" ? "article" : "website",
       images: [image],
@@ -117,8 +117,10 @@ async function loadAuthorImage(authorId: string): Promise<string | null> {
   );
 }
 
-export async function loadPostSharePreview(postId: string): Promise<SharePreview> {
-  const path = `/post/${encodeURIComponent(postId)}`;
+export async function loadPostSharePreview(
+  postId: string,
+  path = `/post/${encodeURIComponent(postId)}`,
+): Promise<SharePreview> {
   if (!isShareDocumentId(postId)) return fallbackPreview(path, "投稿が見つかりません");
 
   try {
@@ -180,7 +182,7 @@ export async function loadProfileSharePreview(userId: string): Promise<SharePrev
 
     return {
       title: authorName,
-      description: isPrivate ? "非公開アカウント · Truz" : "プロフィール · Truz",
+      description: isPrivate ? "非公開アカウント · Litras" : "プロフィール · Litras",
       url: `${publicOrigin()}${path}`,
       imageUrl,
       imageUrls: imageUrl === defaultImageUrl() ? [] : [imageUrl],

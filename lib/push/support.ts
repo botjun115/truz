@@ -45,7 +45,7 @@ export function readPushSupport(): PushSupportState {
       supported: false,
       reason: "unsupported",
       message:
-        "このブラウザはプッシュ通知に対応していません。AndroidではChrome、iPhoneではホーム画面に追加したTruzを使ってください。",
+        "このブラウザはプッシュ通知に対応していません。AndroidではChrome、iPhoneではホーム画面に追加したLitrasを使ってください。",
     };
   }
 
@@ -54,7 +54,7 @@ export function readPushSupport(): PushSupportState {
       supported: false,
       reason: "ios-home-screen-required",
       message:
-        "iPhoneでは、Safariの共有メニューからホーム画面に追加したTruzでのみプッシュ通知を使えます。",
+        "iPhoneでは、Safariの共有メニューからホーム画面に追加したLitrasでのみプッシュ通知を使えます。",
     };
   }
 
@@ -63,7 +63,7 @@ export function readPushSupport(): PushSupportState {
       supported: false,
       reason: "embedded-browser",
       message:
-        "このアプリ内ブラウザにはプッシュ通知の仕組みがありません。AndroidではChrome、iPhoneではホーム画面に追加したTruzを使ってください。",
+        "このアプリ内ブラウザにはプッシュ通知の仕組みがありません。AndroidではChrome、iPhoneではホーム画面に追加したLitrasを使ってください。",
     };
   }
 
@@ -71,7 +71,7 @@ export function readPushSupport(): PushSupportState {
     supported: true,
     reason: "supported",
     message: isIosDevice()
-      ? "ホーム画面のTruzでプッシュ通知を使えます。"
+      ? "ホーム画面のLitrasでプッシュ通知を使えます。"
       : "このブラウザでプッシュ通知を使えます。",
   };
 }

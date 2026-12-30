@@ -3,7 +3,7 @@ export const QUEST_CHECKIN_SLOTS = ["0700", "1200", "2000"] as const;
 export type QuestCheckinSlot = (typeof QUEST_CHECKIN_SLOTS)[number];
 
 export const QUEST_CHECKIN_ACTOR_ID = "truz";
-export const QUEST_CHECKIN_ACTOR_NAME = "Truz";
+export const QUEST_CHECKIN_ACTOR_NAME = "Litras";
 export const QUEST_CHECKIN_TIMEZONE = "Asia/Tokyo";
 
 const SLOT_HOURS: Record<QuestCheckinSlot, number> = {

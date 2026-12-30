@@ -1,7 +1,7 @@
 import { loadPostSharePreview } from "@/lib/server/sharePreview";
 import { renderShareOgImage, shareOgContentType, shareOgSize } from "@/lib/server/shareOgImage";
 
-export const alt = "Truzの投稿";
+export const alt = "Litrasの投稿";
 export const size = shareOgSize;
 export const contentType = shareOgContentType;
 

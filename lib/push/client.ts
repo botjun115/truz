@@ -214,7 +214,7 @@ export async function subscribeToPushNotifications(): Promise<void> {
     const message = error instanceof Error ? error.message : "";
     if (message.includes("push service not available") || message.includes("push service error")) {
       throw new PushClientError(
-        "このブラウザではプッシュ通知を利用できません。AndroidではChrome、iPhoneではホーム画面に追加したTruzを使ってください。",
+        "このブラウザではプッシュ通知を利用できません。AndroidではChrome、iPhoneではホーム画面に追加したLitrasを使ってください。",
       );
     }
     if (error instanceof PushClientError) throw error;

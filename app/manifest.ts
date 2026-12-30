@@ -5,9 +5,9 @@ const APP_ORIGIN = "https://www.truz.dev";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: `${APP_ORIGIN}/`,
-    name: "Truz",
-    short_name: "Truz",
-    description: "努力と挑戦を記録・共有するSNS",
+    name: "Litras",
+    short_name: "Litras",
+    description: "人生のさまざまな軌跡を記録し、共有するSNS",
     start_url: `${APP_ORIGIN}/`,
     scope: `${APP_ORIGIN}/`,
     display: "standalone",

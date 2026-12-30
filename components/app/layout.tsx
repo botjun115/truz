@@ -12,8 +12,8 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Truz", template: "%s · Truz" },
-  description: "努力は証明できる。",
+  title: { default: "Litras", template: "%s · Litras" },
+  description: "人生のすべての道を記録",
 };
 
 export const viewport: Viewport = {

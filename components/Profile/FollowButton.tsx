@@ -15,11 +15,13 @@ export function FollowButton({
   viewerName,
   targetId,
   targetIsPrivate = false,
+  fullWidth = false,
 }: {
   viewerId: string;
   viewerName: string;
   targetId: string;
   targetIsPrivate?: boolean;
+  fullWidth?: boolean;
 }) {
   const [relation, setRelation] = useState<FollowRelation>("none");
   const [busy, setBusy] = useState(false);
@@ -94,12 +96,16 @@ export function FollowButton({
   };
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className={`flex flex-col gap-1 ${fullWidth ? "items-stretch" : "items-end"}`}>
       <button
         type="button"
         onClick={() => void onClick()}
         disabled={busy}
-        className={`rounded-full px-4 py-2 text-sm font-semibold ${
+        className={`text-sm font-semibold ${
+          fullWidth
+            ? "flex h-11 w-full items-center justify-center rounded-control"
+            : "rounded-full px-4 py-2"
+        } ${
           relation === "none"
             ? "bg-ink text-bg"
             : "border border-line bg-surface text-ink"
@@ -107,7 +113,11 @@ export function FollowButton({
       >
         {label}
       </button>
-      {error ? <p className="max-w-40 text-right text-[11px] leading-4 text-danger">{error}</p> : null}
+      {error ? (
+        <p className={`text-[11px] leading-4 text-danger ${fullWidth ? "text-center" : "max-w-40 text-right"}`}>
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

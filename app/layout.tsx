@@ -12,15 +12,15 @@ const plexMono = IBM_Plex_Mono({
 });
 
 const SITE_URL = "https://truz.dev";
-const SITE_TITLE = "Truz（トゥルーズ）｜努力と挑戦を記録・共有するSNS";
+const SITE_TITLE = "Litras（ラトラス）｜人生のすべての道を記録";
 const SITE_DESCRIPTION =
-  "Truzは、努力を記録するSNSです。加工なしで挑戦を開始から終了まで残し、日々の努力を共有できます。";
+  "Litras（ラトラス）は、人生のさまざまな軌跡を記録し、共有するSNSです。";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: SITE_TITLE, template: "%s · Truz" },
+  title: { default: SITE_TITLE, template: "%s · Litras" },
   description: SITE_DESCRIPTION,
-  applicationName: "Truz",
+  applicationName: "Litras",
   alternates: {
     canonical: "https://truz.dev/",
   },
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: "Truz",
+    title: "Litras",
     statusBarStyle: "black-translucent",
   },
   other: {
@@ -48,7 +48,7 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     url: "https://truz.dev/",
     type: "website",
-    siteName: "Truz",
+    siteName: "Litras",
     locale: "ja_JP",
   },
 };
@@ -56,8 +56,8 @@ export const metadata: Metadata = {
 const websiteJsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
-  name: "Truz",
-  alternateName: ["トゥルーズ", "Truz SNS", "トゥルーズ SNS"],
+  name: "Litras",
+  alternateName: ["ラトラス", "Litras SNS", "ラトラス SNS"],
   url: `${SITE_URL}/`,
   description: SITE_DESCRIPTION,
   inLanguage: "ja",

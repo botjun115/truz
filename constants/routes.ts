@@ -4,6 +4,7 @@ export const ROUTES = {
   editProfile: "/profile/edit",
   userProfile: (userId: string) => `/profile/${encodeURIComponent(userId)}`,
   post: (postId: string) => `/post/${encodeURIComponent(postId)}`,
+  sharePost: (postId: string) => `/s/${encodeURIComponent(postId)}`,
   camera: "/camera",
   quest: "/quest",
   share: "/share",
