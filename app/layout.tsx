@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { IBM_Plex_Mono, Inter, Space_Grotesk } from "next/font/google";
+import { GoogleAnalytics } from "@/components/Analytics/GoogleAnalytics";
 import "./globals.css";
 import { Providers } from "./providers";
 
@@ -83,6 +85,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
         />
         <Providers>{children}</Providers>
+        <Suspense fallback={null}>
+          <GoogleAnalytics />
+        </Suspense>
       </body>
     </html>
   );
