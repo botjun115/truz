@@ -5,5 +5,6 @@ export * from "./quest";
 export * from "./reaction";
 export * from "./settings";
 export * from "./share";
+export * from "./team";
 export * from "./user";
 export * from "./video";

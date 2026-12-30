@@ -161,6 +161,54 @@ service cloud.firestore {
         );
     }
 
+    function validYyyymmdd(value) {
+      return value is string && value.matches("^[0-9]{8}$");
+    }
+
+    function validTeamId(teamId) {
+      return teamId is string && teamId.size() > 0 && teamId.size() <= 128;
+    }
+
+    function validUid(uid) {
+      return uid is string && uid.size() > 0 && uid.size() <= 128;
+    }
+
+    function teamDoc(teamId) {
+      return get(/databases/$(database)/documents/teams/$(teamId));
+    }
+
+    function teamDocAfter(teamId) {
+      return getAfter(/databases/$(database)/documents/teams/$(teamId));
+    }
+
+    function isTeamMember(teamId) {
+      return signedIn()
+        && validTeamId(teamId)
+        && exists(/databases/$(database)/documents/teams/$(teamId))
+        && request.auth.uid in teamDoc(teamId).data.memberIds;
+    }
+
+    function followsUser(fromUid, toUid) {
+      return exists(/databases/$(database)/documents/follows/$(fromUid + "_" + toUid));
+    }
+
+    function validTeamName(name) {
+      return name is string
+        && name.size() > 0
+        && name.size() <= 40
+        && name.matches(".*\\S.*");
+    }
+
+    function validTeamMemberLists(memberIds, memberOrder) {
+      return memberIds is list
+        && memberOrder is list
+        && memberIds.size() > 0
+        && memberIds.size() <= 20
+        && memberOrder.size() == memberIds.size()
+        && memberOrder.hasAll(memberIds)
+        && memberIds.hasAll(memberOrder);
+    }
+
     function validQuestMedia(data) {
       return isR2Url(data.startPhotoUrl)
         && isR2Url(data.endPhotoUrl)
@@ -512,6 +560,250 @@ service cloud.firestore {
         && resource.data.userId == request.auth.uid;
 
       allow update: if false;
+    }
+
+    match /teams/{teamId} {
+      allow get: if signedIn()
+        && (
+          resource == null
+          || request.auth.uid in resource.data.memberIds
+        );
+
+      allow list: if signedIn()
+        && request.auth.uid in resource.data.memberIds;
+
+      allow create: if signedIn()
+        && validTeamId(teamId)
+        && request.resource.data.keys().hasOnly([
+          "name",
+          "ownerId",
+          "memberIds",
+          "memberOrder",
+          "createdAt",
+          "level",
+          "levelUpdatedOn"
+        ])
+        && validTeamName(request.resource.data.name)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.memberOrder == [request.auth.uid]
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.level == 1
+        && validYyyymmdd(request.resource.data.levelUpdatedOn);
+
+      allow update: if signedIn()
+        && resource.data.level == request.resource.data.level
+        && resource.data.levelUpdatedOn == request.resource.data.levelUpdatedOn
+        && resource.data.ownerId == request.resource.data.ownerId
+        && resource.data.createdAt == request.resource.data.createdAt
+        && request.resource.data.keys().hasOnly([
+          "name",
+          "ownerId",
+          "memberIds",
+          "memberOrder",
+          "createdAt",
+          "level",
+          "levelUpdatedOn"
+        ])
+        && validTeamName(request.resource.data.name)
+        && validTeamMemberLists(
+          request.resource.data.memberIds,
+          request.resource.data.memberOrder
+        )
+        && request.resource.data.ownerId in request.resource.data.memberIds
+        && (
+          (
+            request.auth.uid == resource.data.ownerId
+            && request.resource.data.memberIds == resource.data.memberIds
+            && request.resource.data.memberOrder == resource.data.memberOrder
+          )
+          || (
+            !(request.auth.uid in resource.data.memberIds)
+            && request.resource.data.name == resource.data.name
+            && request.resource.data.memberIds
+              == resource.data.memberIds.concat([request.auth.uid])
+            && request.resource.data.memberOrder
+              == resource.data.memberOrder.concat([request.auth.uid])
+            && exists(/databases/$(database)/documents/teamInvites/$(teamId + "_" + request.auth.uid))
+            && get(/databases/$(database)/documents/teamInvites/$(teamId + "_" + request.auth.uid)).data.toId
+              == request.auth.uid
+            && get(/databases/$(database)/documents/teamInvites/$(teamId + "_" + request.auth.uid)).data.teamId
+              == teamId
+            && get(/databases/$(database)/documents/teamInvites/$(teamId + "_" + request.auth.uid)).data.status
+              == "pending"
+            && followsUser(
+              get(/databases/$(database)/documents/teamInvites/$(teamId + "_" + request.auth.uid)).data.fromId,
+              request.auth.uid
+            )
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /teamMembers/{memberId} {
+      allow get: if signedIn()
+        && (
+          resource == null
+          || resource.data.uid == request.auth.uid
+          || isTeamMember(resource.data.teamId)
+        );
+
+      allow list: if signedIn()
+        && (
+          resource.data.uid == request.auth.uid
+          || isTeamMember(resource.data.teamId)
+        );
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          "teamId",
+          "uid",
+          "role",
+          "joinedAt"
+        ])
+        && validTeamId(request.resource.data.teamId)
+        && validUid(request.resource.data.uid)
+        && request.resource.data.uid == request.auth.uid
+        && memberId == request.resource.data.teamId + "_" + request.auth.uid
+        && request.resource.data.joinedAt == request.time
+        && existsAfter(/databases/$(database)/documents/teams/$(request.resource.data.teamId))
+        && request.auth.uid in teamDocAfter(request.resource.data.teamId).data.memberIds
+        && (
+          (
+            request.resource.data.role == "owner"
+            && teamDocAfter(request.resource.data.teamId).data.ownerId == request.auth.uid
+          )
+          || (
+            request.resource.data.role == "member"
+            && teamDocAfter(request.resource.data.teamId).data.ownerId != request.auth.uid
+          )
+        );
+
+      allow update, delete: if false;
+    }
+
+    match /teamInvites/{inviteId} {
+      allow get: if signedIn()
+        && (
+          resource == null
+          || resource.data.toId == request.auth.uid
+          || resource.data.fromId == request.auth.uid
+          || isTeamMember(resource.data.teamId)
+        );
+
+      allow list: if signedIn()
+        && (
+          resource.data.toId == request.auth.uid
+          || resource.data.fromId == request.auth.uid
+          || isTeamMember(resource.data.teamId)
+        );
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          "teamId",
+          "fromId",
+          "toId",
+          "fromName",
+          "status",
+          "createdAt"
+        ])
+        && validTeamId(request.resource.data.teamId)
+        && request.resource.data.fromId == request.auth.uid
+        && validUid(request.resource.data.toId)
+        && request.resource.data.toId != request.auth.uid
+        && inviteId == request.resource.data.teamId + "_" + request.resource.data.toId
+        && request.resource.data.status == "pending"
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.fromName is string
+        && request.resource.data.fromName.size() > 0
+        && request.resource.data.fromName.size() <= 30
+        && ownsAuthorName(request.resource.data.fromName)
+        && isTeamMember(request.resource.data.teamId)
+        && followsUser(request.auth.uid, request.resource.data.toId)
+        && !(request.resource.data.toId in teamDoc(request.resource.data.teamId).data.memberIds);
+
+      allow delete: if signedIn()
+        && (
+          resource.data.toId == request.auth.uid
+          || resource.data.fromId == request.auth.uid
+        );
+
+      allow update: if false;
+    }
+
+    match /teamDays/{dayId} {
+      allow get: if signedIn()
+        && (
+          resource == null
+          || isTeamMember(resource.data.teamId)
+        );
+
+      allow list: if signedIn()
+        && isTeamMember(resource.data.teamId);
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          "teamId",
+          "date",
+          "goal",
+          "setterId",
+          "setterName",
+          "setAt"
+        ])
+        && validTeamId(request.resource.data.teamId)
+        && validYyyymmdd(request.resource.data.date)
+        && dayId == request.resource.data.teamId + "_" + request.resource.data.date
+        && isTeamMember(request.resource.data.teamId)
+        && request.resource.data.setterId == request.auth.uid
+        && request.resource.data.setterName is string
+        && request.resource.data.setterName.size() > 0
+        && request.resource.data.setterName.size() <= 30
+        && ownsAuthorName(request.resource.data.setterName)
+        && request.resource.data.goal is string
+        && request.resource.data.goal.size() > 0
+        && request.resource.data.goal.size() <= 40
+        && request.resource.data.goal.matches(".*\\S.*")
+        && request.resource.data.setAt == request.time;
+
+      allow update: if signedIn()
+        && isTeamMember(resource.data.teamId)
+        && resource.data.setterId == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          "teamId",
+          "date",
+          "goal",
+          "setterId",
+          "setterName",
+          "setAt"
+        ])
+        && request.resource.data.teamId == resource.data.teamId
+        && request.resource.data.date == resource.data.date
+        && request.resource.data.setterId == resource.data.setterId
+        && request.resource.data.setterName is string
+        && request.resource.data.setterName.size() > 0
+        && request.resource.data.setterName.size() <= 30
+        && ownsAuthorName(request.resource.data.setterName)
+        && request.resource.data.goal is string
+        && request.resource.data.goal.size() > 0
+        && request.resource.data.goal.size() <= 40
+        && request.resource.data.goal.matches(".*\\S.*")
+        && request.resource.data.setAt == request.time;
+
+      allow delete: if false;
+    }
+
+    match /teamCompletions/{completionId} {
+      allow get: if signedIn()
+        && (
+          resource == null
+          || isTeamMember(resource.data.teamId)
+        );
+
+      allow list: if signedIn()
+        && isTeamMember(resource.data.teamId);
+
+      allow create, update, delete: if false;
     }
   }
 }

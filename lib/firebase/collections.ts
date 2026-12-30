@@ -8,6 +8,11 @@ export const COLLECTIONS = {
   likes: "likes",
   profileShares: "profileShares",
   profileComments: "profileComments",
+  teams: "teams",
+  teamMembers: "teamMembers",
+  teamInvites: "teamInvites",
+  teamDays: "teamDays",
+  teamCompletions: "teamCompletions",
 } as const;
 
 export type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];
@@ -27,3 +32,18 @@ export const postCommentsPath = (postId: string): string =>
 
 export const likeDocId = (postId: string, userId: string): string =>
   `${postId}_${userId}`;
+
+export const teamMemberDocId = (teamId: string, uid: string): string =>
+  `${teamId}_${uid}`;
+
+export const teamInviteDocId = (teamId: string, toUid: string): string =>
+  `${teamId}_${toUid}`;
+
+export const teamDayDocId = (teamId: string, yyyymmdd: string): string =>
+  `${teamId}_${yyyymmdd}`;
+
+export const teamCompletionDocId = (
+  teamId: string,
+  yyyymmdd: string,
+  uid: string,
+): string => `${teamId}_${yyyymmdd}_${uid}`;
