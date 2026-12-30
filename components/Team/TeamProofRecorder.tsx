@@ -5,6 +5,7 @@ import { CameraView } from "@/components/Camera/CameraView";
 import { useCamera } from "@/hooks/useCamera";
 import { recordShortClip } from "@/lib/captureLiveClip";
 import { auth } from "@/lib/firebase/firebase";
+import { videoUploadContentType } from "@/lib/media/uploadPolicy";
 import { uploadQuestPhoto } from "@/lib/media/uploadQuestPhoto";
 import { submitTeamCompletion } from "@/lib/teamCompletions";
 
@@ -22,6 +23,7 @@ export function TeamProofRecorder({
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string | null>(null);
   const recordingRef = useRef(false);
 
   useEffect(() => {
@@ -37,6 +39,10 @@ export function TeamProofRecorder({
 
   if (!canRecord) return null;
 
+  const rememberUploadedVideo = (videoUrl: string | null) => {
+    setUploadedVideoUrl(videoUrl);
+  };
+
   const close = () => {
     if (busy) return;
     setOpen(false);
@@ -44,8 +50,49 @@ export function TeamProofRecorder({
     setStatus(null);
   };
 
+  const saveCompletion = async (videoUrl: string) => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      throw new Error("ログインしていないため達成できません。");
+    }
+    const idToken = await currentUser.getIdToken();
+    await submitTeamCompletion({
+      teamId,
+      videoUrl,
+      idToken,
+    });
+    rememberUploadedVideo(null);
+  };
+
+  const retryCompletion = async () => {
+    if (busy || recordingRef.current || !uploadedVideoUrl) return;
+    recordingRef.current = true;
+    setBusy(true);
+    setError(null);
+    setStatus("達成を保存しています…");
+    try {
+      await saveCompletion(uploadedVideoUrl);
+      setOpen(false);
+      setStatus(null);
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error
+          ? `動画はアップロード済みですが、達成を保存できませんでした。${saveError.message}`
+          : "動画はアップロード済みですが、達成を保存できませんでした。もう一度保存してください。",
+      );
+      setStatus(null);
+    } finally {
+      recordingRef.current = false;
+      setBusy(false);
+    }
+  };
+
   const recordProof = async () => {
     if (busy || recordingRef.current) return;
+    if (uploadedVideoUrl) {
+      await retryCompletion();
+      return;
+    }
     const liveStream = camera.stream;
     if (!liveStream || camera.status !== "live") {
       setError("カメラを起動できませんでした。権限を確認してください。");
@@ -64,20 +111,29 @@ export function TeamProofRecorder({
     setStatus("10秒録画しています…");
     try {
       const clip = await recordShortClip(liveStream, TEAM_PROOF_DURATION_MS);
+      const contentType = videoUploadContentType(clip.type);
+      if (!contentType) {
+        throw new Error("この動画形式は保存できません。");
+      }
       setStatus("動画を保存しています…");
       const idToken = await currentUser.getIdToken();
-      const contentType = (clip.type || "video/webm").split(";", 1)[0] || "video/webm";
       const uploaded = await uploadQuestPhoto({
         file: clip,
         contentType,
         idToken,
         kind: "video",
       });
-      await submitTeamCompletion({
-        teamId,
-        videoUrl: uploaded.publicUrl,
-        idToken,
-      });
+      rememberUploadedVideo(uploaded.publicUrl);
+      setStatus("達成を保存しています…");
+      try {
+        await saveCompletion(uploaded.publicUrl);
+      } catch (saveError) {
+        throw new Error(
+          saveError instanceof Error
+            ? `動画はアップロード済みですが、達成を保存できませんでした。${saveError.message}`
+            : "動画はアップロード済みですが、達成を保存できませんでした。もう一度保存してください。",
+        );
+      }
       setOpen(false);
       setStatus(null);
     } catch (recordError) {
@@ -89,32 +145,56 @@ export function TeamProofRecorder({
     }
   };
 
+  const waitingToSave = Boolean(uploadedVideoUrl);
+
   return (
     <section>
-      <button
-        type="button"
-        onClick={() => {
-          setError(null);
-          setStatus(null);
-          setOpen(true);
-        }}
-        className="btn-primary w-full"
-      >
-        達成を録画
-      </button>
+      {waitingToSave ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm leading-6 text-soft">
+            動画はアップロード済みです。達成の保存だけやり直せます。
+          </p>
+          {error && !open ? <p className="text-sm leading-6 text-soft">{error}</p> : null}
+          <button
+            type="button"
+            onClick={() => void retryCompletion()}
+            disabled={busy}
+            className="btn-primary w-full disabled:opacity-60"
+          >
+            {busy ? "保存中…" : "達成を保存する"}
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setError(null);
+            setStatus(null);
+            setOpen(true);
+          }}
+          className="btn-primary w-full"
+        >
+          達成を録画
+        </button>
+      )}
       {open ? (
         <div className="fixed inset-0 z-50 bg-black">
           <CameraView videoRef={camera.videoRef} status={camera.status} error={camera.error}>
             <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 bg-gradient-to-t from-black/80 to-transparent px-5 pb-10 pt-16">
               {status ? <p className="text-center text-sm text-white">{status}</p> : null}
               {error ? <p className="text-center text-sm text-white">{error}</p> : null}
+              {waitingToSave ? (
+                <p className="text-center text-sm text-white">
+                  動画はアップロード済みです。もう一度録画せずに達成を保存できます。
+                </p>
+              ) : null}
               <button
                 type="button"
                 onClick={() => void recordProof()}
-                disabled={busy || camera.status !== "live"}
+                disabled={busy || (!waitingToSave && camera.status !== "live")}
                 className="btn-primary w-full disabled:opacity-60"
               >
-                {busy ? "録画中…" : "10秒録画する"}
+                {busy ? (waitingToSave ? "保存中…" : "録画中…") : waitingToSave ? "達成を保存する" : "10秒録画する"}
               </button>
               <button
                 type="button"

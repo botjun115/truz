@@ -59,7 +59,23 @@ function networkDetail(error: unknown): string {
   return "unknown network error";
 }
 
-function readUploadPayload(payload: unknown): UploadUrlPayload {
+function uploadWording(kind: "photo" | "video") {
+  return kind === "video"
+    ? {
+        publicUrl: "動画の公開URLが設定されていません。",
+        putNetwork: "動画を保存先へ送信できませんでした。通信状態を確認して、もう一度お試しください。",
+        putFailed: "動画を保存できませんでした。",
+        putRejected: "動画を保存先へ送信できませんでした。",
+      }
+    : {
+        publicUrl: "写真の公開URLが設定されていません。",
+        putNetwork: "写真を保存先へ送信できませんでした。通信状態を確認して、もう一度お試しください。",
+        putFailed: "写真を保存できませんでした。",
+        putRejected: "写真を保存先へ送信できませんでした。",
+      };
+}
+
+function readUploadPayload(payload: unknown, kind: "photo" | "video"): UploadUrlPayload {
   if (typeof payload !== "object" || payload === null) {
     throw new QuestPhotoUploadError({
       stage: "upload-url",
@@ -84,7 +100,7 @@ function readUploadPayload(payload: unknown): UploadUrlPayload {
   ) {
     throw new QuestPhotoUploadError({
       stage: "upload-url",
-      message: "写真の公開URLが設定されていません。",
+      message: uploadWording(kind).publicUrl,
       detail: "upload-url payload is invalid",
     });
   }
@@ -138,7 +154,9 @@ export async function uploadQuestPhoto(input: {
     });
   }
 
-  const upload = readUploadPayload(payload);
+  const kind = input.kind ?? "photo";
+  const wording = uploadWording(kind);
+  const upload = readUploadPayload(payload, kind);
   let putResponse: Response;
   try {
     putResponse = await fetch(upload.uploadUrl, {
@@ -149,9 +167,7 @@ export async function uploadQuestPhoto(input: {
   } catch (error) {
     throw new QuestPhotoUploadError({
       stage: "put",
-      message: isNetworkFetchError(error)
-        ? "写真を保存先へ送信できませんでした。通信状態を確認して、もう一度お試しください。"
-        : "写真を保存できませんでした。",
+      message: isNetworkFetchError(error) ? wording.putNetwork : wording.putFailed,
       detail: networkDetail(error),
     });
   }
@@ -160,7 +176,7 @@ export async function uploadQuestPhoto(input: {
     throw new QuestPhotoUploadError({
       stage: "put",
       status: putResponse.status,
-      message: "写真を保存先へ送信できませんでした。",
+      message: wording.putRejected,
       detail: `PUT ${putResponse.status} ${putResponse.statusText}`.trim(),
     });
   }

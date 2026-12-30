@@ -1,8 +1,28 @@
 "use client";
 
+import { useCallback, useState } from "react";
 import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
 import { VideoPlayer } from "@/components/Video/VideoPlayer";
 import type { Team, TeamCompletion } from "@/types/team";
+
+function TeamCompletionVideo({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  const handleError = useCallback(() => setFailed(true), []);
+
+  if (!src || failed) {
+    return (
+      <p className="ml-[56px] max-w-[220px] text-sm leading-6 text-soft">
+        達成動画を再生できませんでした。通信状態を確認して、ページを再読み込みしてください。
+      </p>
+    );
+  }
+
+  return (
+    <div className="relative ml-[56px] aspect-[9/16] w-[140px] overflow-hidden rounded-2xl border border-line bg-black">
+      <VideoPlayer src={src} onError={handleError} />
+    </div>
+  );
+}
 
 export function TeamMemberStatusList({
   team,
@@ -44,11 +64,7 @@ export function TeamMemberStatusList({
                   </span>
                 </span>
               </div>
-              {completion ? (
-                <div className="relative ml-[56px] aspect-[9/16] w-[140px] overflow-hidden rounded-2xl border border-line bg-black">
-                  <VideoPlayer src={completion.videoUrl} />
-                </div>
-              ) : null}
+              {completion ? <TeamCompletionVideo key={completion.videoUrl} src={completion.videoUrl} /> : null}
             </li>
           );
         })}

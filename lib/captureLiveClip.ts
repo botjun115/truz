@@ -1,16 +1,30 @@
 import { RECORD_DURATION_MS } from "@/constants/config";
+import { videoUploadContentType, type VideoContentType } from "@/lib/media/uploadPolicy";
+
+const RECORDER_MIME_CANDIDATES = [
+  "video/mp4",
+  "video/webm;codecs=vp8,opus",
+  "video/webm",
+  "video/quicktime",
+];
 
 function pickRecorderMimeType(): string | undefined {
   if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
     return undefined;
   }
 
-  const candidates = [
-    "video/mp4",
-    "video/webm;codecs=vp8,opus",
-    "video/webm",
-  ];
-  return candidates.find((type) => MediaRecorder.isTypeSupported(type));
+  return RECORDER_MIME_CANDIDATES.find((type) => {
+    const uploadType = videoUploadContentType(type);
+    return Boolean(uploadType) && MediaRecorder.isTypeSupported(type);
+  });
+}
+
+export function recordedVideoUploadType(recordedType: string): VideoContentType {
+  const uploadType = videoUploadContentType(recordedType);
+  if (!uploadType) {
+    throw new Error("この動画形式は保存できません。");
+  }
+  return uploadType;
 }
 
 export async function recordShortClip(
@@ -22,6 +36,9 @@ export async function recordShortClip(
   }
 
   const mimeType = pickRecorderMimeType();
+  if (!mimeType && typeof MediaRecorder.isTypeSupported === "function") {
+    throw new Error("この動画形式は保存できません。");
+  }
   const recorder = mimeType
     ? new MediaRecorder(stream, { mimeType })
     : new MediaRecorder(stream);
@@ -35,8 +52,15 @@ export async function recordShortClip(
       reject(new Error("録画中にエラーが発生しました。"));
     };
     recorder.onstop = () => {
-      const type = recorder.mimeType || chunks.find((chunk) => chunk.type)?.type || "video/mp4";
-      const next = new Blob(chunks, { type });
+      const recordedType = recorder.mimeType || mimeType || chunks.find((chunk) => chunk.type)?.type || "";
+      let uploadType: VideoContentType;
+      try {
+        uploadType = recordedVideoUploadType(recordedType);
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error("この動画形式は保存できません。"));
+        return;
+      }
+      const next = new Blob(chunks, { type: uploadType });
       if (next.size === 0) {
         reject(new Error("録画データが空でした。"));
         return;

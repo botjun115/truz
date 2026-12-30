@@ -14,6 +14,7 @@ import { useQuest } from "@/hooks/useQuest";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { auth, db } from "@/lib/firebase/firebase";
 import { postShareUrl } from "@/lib/share";
+import { videoUploadContentType } from "@/lib/media/uploadPolicy";
 import {
   QuestPhotoUploadError,
   uploadQuestPhoto,
@@ -145,7 +146,8 @@ export function CreateFlow() {
     if (!currentUser || !user) return null;
     try {
       const idToken = await currentUser.getIdToken();
-      const contentType = (blob.type || "video/webm").split(";", 1)[0] || "video/webm";
+      const contentType = videoUploadContentType(blob.type);
+      if (!contentType) return null;
       const uploaded = await uploadQuestPhoto({
         file: blob,
         contentType,

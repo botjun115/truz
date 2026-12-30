@@ -1,7 +1,10 @@
 import "server-only";
 
 import { teamCompletionDocId, teamDayDocId } from "@/lib/firebase/collections";
+import { videoUploadContentType } from "@/lib/media/uploadPolicy";
 import { tokyoDateParts } from "@/lib/questCheckin";
+import { ServerConfigError } from "@/lib/server/errors";
+import { publicObjectUrl } from "@/lib/server/r2";
 import {
   readTeamStringField,
   readTeamStringList,
@@ -17,7 +20,6 @@ import {
 
 const TEAM_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 const UID_PATTERN = /^[A-Za-z0-9:_-]{1,128}$/;
-const R2_PUBLIC_PREFIX = "https://pub-fe540460f66949e39ed706f73b6a2af5.r2.dev/";
 const VIDEO_FILE_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(mp4|webm|mov)$/i;
 
 export class TeamCompleteError extends Error {
@@ -52,7 +54,7 @@ function requireVideoUrl(value: unknown, uid: string): string {
     throw new TeamCompleteError(400, "invalid-video", "達成動画を確認できませんでした。");
   }
   const videoUrl = value.trim();
-  if (!videoUrl || videoUrl.length > 2048 || !videoUrl.startsWith(R2_PUBLIC_PREFIX)) {
+  if (!videoUrl || videoUrl.length > 2048) {
     throw new TeamCompleteError(400, "invalid-video", "達成動画を確認できませんでした。");
   }
 
@@ -73,12 +75,25 @@ function requireVideoUrl(value: unknown, uid: string): string {
     throw new TeamCompleteError(400, "invalid-video", "達成動画を確認できませんでした。");
   }
 
-  const expectedPrefix = `${R2_PUBLIC_PREFIX}users/${uid}/videos/`;
-  if (!videoUrl.startsWith(expectedPrefix)) {
+  const fileName = parsed.pathname.split("/").pop() ?? "";
+  if (!VIDEO_FILE_PATTERN.test(fileName)) {
     throw new TeamCompleteError(400, "invalid-video", "達成動画を確認できませんでした。");
   }
-  const fileName = videoUrl.slice(expectedPrefix.length);
-  if (!VIDEO_FILE_PATTERN.test(fileName) || fileName.includes("/") || fileName.includes("..")) {
+  const extension = fileName.slice(fileName.lastIndexOf(".") + 1).toLowerCase();
+  const contentType =
+    extension === "mp4" ? "video/mp4" : extension === "webm" ? "video/webm" : "video/quicktime";
+  if (!videoUploadContentType(contentType)) {
+    throw new TeamCompleteError(400, "invalid-video", "達成動画を確認できませんでした。");
+  }
+
+  let expectedUrl: string;
+  try {
+    expectedUrl = publicObjectUrl(`users/${uid}/videos/${fileName}`);
+  } catch (error) {
+    if (error instanceof ServerConfigError) throw error;
+    throw new TeamCompleteError(400, "invalid-video", "達成動画を確認できませんでした。");
+  }
+  if (videoUrl !== expectedUrl) {
     throw new TeamCompleteError(400, "invalid-video", "達成動画を確認できませんでした。");
   }
   return videoUrl;

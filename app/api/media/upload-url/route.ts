@@ -39,8 +39,10 @@ export async function POST(request: Request) {
     return errorResponse(400, "invalid-body", "リクエストの形式が正しくありません。");
   }
 
+  let uploadKind: "photo" | "video" | null = null;
   try {
     const upload = parseUploadRequest(body);
+    uploadKind = upload.kind;
     const { uid } = await verifyPushRequestUser(token);
     const key = buildObjectKey(uid, upload);
     const publicUrl = publicObjectUrl(key);
@@ -73,7 +75,9 @@ export async function POST(request: Request) {
       console.error("[TRUZ] media upload config:", error.code);
       const message =
         error.code === "public-url-not-configured"
-          ? "写真の公開URLが設定されていません。"
+          ? uploadKind === "video"
+            ? "動画の公開URLが設定されていません。"
+            : "写真の公開URLが設定されていません。"
           : "アップロードの設定が完了していません。";
       return errorResponse(503, error.code, message);
     }

@@ -68,7 +68,7 @@ export function readR2Config(): R2Config {
   return { accountId, accessKeyId, secretAccessKey, bucketName };
 }
 
-export function publicObjectUrl(key: string): string {
+export function publicObjectBaseUrl(): string {
   const base = process.env.R2_PUBLIC_BASE_URL?.trim().replace(/\/+$/, "") ?? "";
   if (!base) {
     throw new ServerConfigError(
@@ -86,12 +86,17 @@ export function publicObjectUrl(key: string): string {
   if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.search || parsed.hash) {
     throw new ServerConfigError("R2_PUBLIC_BASE_URL is invalid.", "public-url-not-configured");
   }
+  return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+}
+
+export function publicObjectUrl(key: string): string {
+  const baseUrl = publicObjectBaseUrl();
   if (!key.startsWith("users/") || key.includes("..") || key.includes("\\")) {
     throw new ServerConfigError("R2 object key is invalid.", "public-url-not-configured");
   }
 
   const encodedKey = key.split("/").map((segment) => encodeURIComponent(segment)).join("/");
-  return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}/${encodedKey}`;
+  return `${baseUrl}/${encodedKey}`;
 }
 
 function getR2Client(config: R2Config): S3Client {

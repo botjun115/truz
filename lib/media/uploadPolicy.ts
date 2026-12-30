@@ -21,6 +21,16 @@ export type PhotoContentType = keyof typeof PHOTO_CONTENT_TYPES;
 export type VideoContentType = keyof typeof VIDEO_CONTENT_TYPES;
 export type UploadContentType = PhotoContentType | VideoContentType;
 
+export function videoUploadContentType(value: string): VideoContentType | null {
+  const contentType = value.toLowerCase().split(";", 1)[0]?.trim() ?? "";
+  if (contentType in VIDEO_CONTENT_TYPES) return contentType as VideoContentType;
+  return null;
+}
+
+export function videoUploadExtension(contentType: VideoContentType): string {
+  return VIDEO_CONTENT_TYPES[contentType];
+}
+
 export interface ValidatedUpload {
   kind: UploadKind;
   contentType: UploadContentType;

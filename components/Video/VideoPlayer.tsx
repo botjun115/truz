@@ -1,10 +1,13 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+
 export interface VideoPlayerProps {
   src: string;
   poster?: string;
   className?: string;
   objectPosition?: string;
+  onError?: () => void;
 }
 
 /**
@@ -12,7 +15,26 @@ export interface VideoPlayerProps {
  * 親が 9:16 の枠(overflow-hidden + rounded)を持つ前提で全面を cover で埋める。
  * srcがある限り黒プレースホルダーは出さない(必ず<video>を描画)。
  */
-export function VideoPlayer({ src, poster, className = "", objectPosition }: VideoPlayerProps) {
+export function VideoPlayer({ src, poster, className = "", objectPosition, onError }: VideoPlayerProps) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !onError) return;
+
+    const report = () => {
+      onError();
+    };
+    video.addEventListener("error", report);
+    void video.play().catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      report();
+    });
+    return () => {
+      video.removeEventListener("error", report);
+    };
+  }, [src, onError]);
+
   if (!src) {
     if (process.env.NODE_ENV !== "production") {
       return (
@@ -25,6 +47,7 @@ export function VideoPlayer({ src, poster, className = "", objectPosition }: Vid
   }
   return (
     <video
+      ref={videoRef}
       src={src}
       poster={poster}
       autoPlay
