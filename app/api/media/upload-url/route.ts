@@ -7,7 +7,8 @@ import {
   type PresignedUploadResponse,
 } from "@/lib/media/uploadPolicy";
 import { ServerConfigError } from "@/lib/server/errors";
-import { FirebaseTokenError, verifyFirebaseIdToken } from "@/lib/server/firebaseIdToken";
+import { FirebaseTokenError } from "@/lib/server/firebaseIdToken";
+import { verifyPushRequestUser } from "@/lib/server/pushAuth";
 import { createPresignedUpload, publicObjectUrl } from "@/lib/server/r2";
 
 export const runtime = "nodejs";
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
 
   try {
     const upload = parseUploadRequest(body);
-    const { uid } = await verifyFirebaseIdToken(token);
+    const { uid } = await verifyPushRequestUser(token);
     const key = buildObjectKey(uid, upload);
     const publicUrl = publicObjectUrl(key);
     const uploadUrl = await createPresignedUpload({

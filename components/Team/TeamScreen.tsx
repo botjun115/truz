@@ -210,7 +210,7 @@ export function TeamScreen({ teamId }: { teamId: string }) {
           ) : null
         }
       />
-      <main className="page-content flex flex-1 flex-col gap-5 pb-24 pt-4">
+      <main className="page-content flex flex-1 flex-col gap-5 pb-40 pt-4">
         {screenLoading ? <p className="text-sm text-soft">読み込み中…</p> : null}
         {error ? <p className="text-sm leading-6 text-soft">{error}</p> : null}
         {team && !screenLoading ? (
@@ -260,7 +260,7 @@ export function TeamScreen({ teamId }: { teamId: string }) {
                 type="button"
                 onClick={() => void handleLeave()}
                 disabled={leaveBusy}
-                className="btn-secondary w-full disabled:opacity-60"
+                className="btn-secondary mb-4 w-full scroll-mb-40 disabled:opacity-60"
               >
                 {leaveBusy ? "退出中…" : "チームを抜ける"}
               </button>
