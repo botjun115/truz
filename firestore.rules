@@ -202,6 +202,24 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/follows/$(fromUid + "_" + toUid));
     }
 
+    function tokyoDayNumber() {
+      return (request.time.toMillis() + 9 * 60 * 60 * 1000) / (24 * 60 * 60 * 1000);
+    }
+
+    function todayTeamSetterId(teamId) {
+      return teamDoc(teamId).data.memberOrder[
+        tokyoDayNumber() % teamDoc(teamId).data.memberOrder.size()
+      ];
+    }
+
+    function removedSelf(before, after) {
+      return before is list
+        && after is list
+        && request.auth.uid in before
+        && !(request.auth.uid in after)
+        && after == before.removeAll([request.auth.uid]);
+    }
+
     function validTeamName(name) {
       return name is string
         && name.size() > 0
@@ -647,6 +665,12 @@ service cloud.firestore {
               request.auth.uid
             )
           )
+          || (
+            request.auth.uid != resource.data.ownerId
+            && request.resource.data.name == resource.data.name
+            && removedSelf(resource.data.memberIds, request.resource.data.memberIds)
+            && removedSelf(resource.data.memberOrder, request.resource.data.memberOrder)
+          )
         );
 
       allow delete: if false;
@@ -691,7 +715,13 @@ service cloud.firestore {
           )
         );
 
-      allow update, delete: if false;
+      allow delete: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && resource.data.role == "member"
+        && existsAfter(/databases/$(database)/documents/teams/$(resource.data.teamId))
+        && !(request.auth.uid in teamDocAfter(resource.data.teamId).data.memberIds);
+
+      allow update: if false;
     }
 
     match /teamInvites/{inviteId} {
@@ -767,6 +797,7 @@ service cloud.firestore {
         && dayId == request.resource.data.teamId + "_" + request.resource.data.date
         && isTeamMember(request.resource.data.teamId)
         && request.resource.data.setterId == request.auth.uid
+        && request.auth.uid == todayTeamSetterId(request.resource.data.teamId)
         && request.resource.data.setterName is string
         && request.resource.data.setterName.size() > 0
         && request.resource.data.setterName.size() <= 30
@@ -780,6 +811,7 @@ service cloud.firestore {
       allow update: if signedIn()
         && isTeamMember(resource.data.teamId)
         && resource.data.setterId == request.auth.uid
+        && request.auth.uid == todayTeamSetterId(resource.data.teamId)
         && request.resource.data.keys().hasOnly([
           "teamId",
           "date",

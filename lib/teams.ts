@@ -22,6 +22,7 @@ import {
   teamInviteDocId,
   teamMemberDocId,
 } from "@/lib/firebase/collections";
+import { loadUserDisplayNames } from "@/lib/follows";
 import { tokyoDateParts } from "@/lib/questCheckin";
 import { TEAM_INITIAL_LEVEL } from "@/types/team";
 import type { Team, TeamInvite } from "@/types/team";
@@ -286,27 +287,7 @@ export async function loadTeamDisplayNames(
   userIds: string[],
   knownNames: Record<string, string> = {},
 ): Promise<Record<string, string>> {
-  return retryTeamRead(async () => {
-    const names: Record<string, string> = { ...knownNames };
-    const missing = [...new Set(userIds.filter((id) => id && !names[id]))];
-    for (let index = 0; index < missing.length; index += 10) {
-      const chunk = missing.slice(index, index + 10);
-      const snapshot = await readQueryOnce(
-        query(collection(db, "usernames"), where("uid", "in", chunk)),
-      );
-      snapshot.forEach((nameDoc) => {
-        const data = nameDoc.data();
-        if (typeof data.uid !== "string" || typeof data.name !== "string") return;
-        const trimmed = data.name.trim();
-        if (!trimmed || names[data.uid]) return;
-        names[data.uid] = trimmed;
-      });
-    }
-    for (const id of userIds) {
-      if (!names[id]) names[id] = "ユーザー";
-    }
-    return names;
-  });
+  return retryTeamRead(() => loadUserDisplayNames(db, userIds, knownNames));
 }
 
 export async function loadInvitableFollows(
@@ -391,6 +372,33 @@ export async function acceptTeamInvite(
     joinedAt: serverTimestamp(),
   });
   batch.delete(inviteRef);
+  await batch.commit();
+}
+
+export async function leaveTeam(db: Firestore, teamId: string, uid: string): Promise<void> {
+  if (!uid) throw new Error("ログインしていないためチームを抜けられません。");
+  if (!teamId) throw new Error("チームが見つかりません。");
+
+  const team = await loadTeam(db, teamId);
+  if (!team || !team.memberIds.includes(uid)) {
+    throw new Error("このチームには参加していません。");
+  }
+  if (team.ownerId === uid) {
+    throw new Error("作成者はチームを抜けられません。");
+  }
+
+  const memberIds = team.memberIds.filter((memberId) => memberId !== uid);
+  const memberOrder = team.memberOrder.filter((memberId) => memberId !== uid);
+  if (memberIds.length === 0 || memberOrder.length === 0) {
+    throw new Error("チームを抜けられませんでした。");
+  }
+
+  const batch = writeBatch(db);
+  batch.update(doc(db, COLLECTIONS.teams, teamId), {
+    memberIds,
+    memberOrder,
+  });
+  batch.delete(doc(db, COLLECTIONS.teamMembers, teamMemberDocId(teamId, uid)));
   await batch.commit();
 }
 
