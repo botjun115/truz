@@ -11,6 +11,8 @@ export const ROUTES = {
   search: "/search",
   notifications: "/notifications",
   settings: "/settings",
+  team: "/team",
+  teamDetail: (teamId: string) => `/team/${encodeURIComponent(teamId)}`,
 } as const;
 
 export type RouteKey = keyof typeof ROUTES;

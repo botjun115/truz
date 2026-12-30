@@ -188,6 +188,16 @@ service cloud.firestore {
         && request.auth.uid in teamDoc(teamId).data.memberIds;
     }
 
+    function hasPendingTeamInvite(teamId) {
+      return signedIn()
+        && validTeamId(teamId)
+        && exists(/databases/$(database)/documents/teamInvites/$(teamId + "_" + request.auth.uid))
+        && get(/databases/$(database)/documents/teamInvites/$(teamId + "_" + request.auth.uid)).data.toId
+          == request.auth.uid
+        && get(/databases/$(database)/documents/teamInvites/$(teamId + "_" + request.auth.uid)).data.status
+          == "pending";
+    }
+
     function followsUser(fromUid, toUid) {
       return exists(/databases/$(database)/documents/follows/$(fromUid + "_" + toUid));
     }
@@ -567,6 +577,7 @@ service cloud.firestore {
         && (
           resource == null
           || request.auth.uid in resource.data.memberIds
+          || hasPendingTeamInvite(teamId)
         );
 
       allow list: if signedIn()
