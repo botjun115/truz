@@ -96,7 +96,11 @@ export function NotificationsScreen() {
           ? ROUTES.post(target.targetId)
           : target.kind === "home"
             ? ROUTES.home
-            : ROUTES.userProfile(target.targetId),
+            : target.kind === "team"
+              ? target.targetId === "list"
+                ? ROUTES.team
+                : ROUTES.teamDetail(target.targetId)
+              : ROUTES.userProfile(target.targetId),
       );
     } catch {
       clearPendingNotificationOpen();

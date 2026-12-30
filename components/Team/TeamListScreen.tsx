@@ -9,6 +9,7 @@ import { NavigationBar } from "@/components/Navigation/NavigationBar";
 import { TeamCreateSheet } from "@/components/Team/TeamCreateSheet";
 import { ROUTES } from "@/constants/routes";
 import { useAuth } from "@/context/AuthContext";
+import { useConfirmOpenedNotification } from "@/hooks/useConfirmOpenedNotification";
 import { db } from "@/lib/firebase/firebase";
 import {
   acceptTeamInvite,
@@ -25,6 +26,7 @@ export function TeamListScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const uid = user?.id ?? null;
+  useConfirmOpenedNotification(true, { kind: "team", targetId: "list" });
   const [teams, setTeams] = useState<Team[]>([]);
   const [invites, setInvites] = useState<TeamInvite[]>([]);
   const [teamNames, setTeamNames] = useState<Record<string, string>>({});

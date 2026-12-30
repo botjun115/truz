@@ -17,6 +17,8 @@ const TEAM_DAY_PATH = /^teamDays\/[A-Za-z0-9_-]{1,128}_[0-9]{8}$/;
 const TEAM_COMPLETION_PATH =
   /^teamCompletions\/[A-Za-z0-9_-]{1,128}_[0-9]{8}_[A-Za-z0-9:_-]{1,128}$/;
 const TEAM_COMPLETION_PARENT = /^teamCompletions$/;
+const TEAM_COLLECTION_PATH = /^teams$/;
+const USERNAME_QUERY_PATH = /^$/;
 
 export interface TeamFirestoreDocument {
   name?: string;
@@ -48,7 +50,9 @@ function assertSafePath(path: string): void {
     !TEAM_DOC_PATH.test(path) &&
     !TEAM_DAY_PATH.test(path) &&
     !TEAM_COMPLETION_PATH.test(path) &&
-    !TEAM_COMPLETION_PARENT.test(path)
+    !TEAM_COMPLETION_PARENT.test(path) &&
+    !TEAM_COLLECTION_PATH.test(path) &&
+    !USERNAME_QUERY_PATH.test(path)
   ) {
     throw new ServerConfigError("Refusing to access an unexpected Team Firestore path.");
   }
@@ -192,7 +196,7 @@ async function storeFetch(path: string, init: RequestInit, query = ""): Promise<
   assertSafePath(path);
   const mode = resolveStoreMode();
   const root = documentRoot(mode);
-  const url = `${root}/${encodePath(path)}${query}`;
+  const url = path ? `${root}/${encodePath(path)}${query}` : `${root}${query}`;
   if (mode === "emulator") {
     if (!url.startsWith(`http://${EMULATOR_HOST}:${FIRESTORE_PORT}/v1/projects/${EMULATOR_PROJECT_ID}/`)) {
       throw new ServerConfigError("Refusing to contact a non-emulator Firestore host.");
@@ -230,6 +234,56 @@ export async function teamStoreGet(path: string): Promise<TeamFirestoreDocument 
     throw new ServerConfigError("Team Firestore read failed.", "team-store-unavailable");
   }
   return (await response.json()) as TeamFirestoreDocument;
+}
+
+export async function teamStoreList(collectionPath: string): Promise<TeamFirestoreDocument[]> {
+  const documents: TeamFirestoreDocument[] = [];
+  let pageToken = "";
+  do {
+    const query = pageToken
+      ? `?pageSize=100&pageToken=${encodeURIComponent(pageToken)}`
+      : "?pageSize=100";
+    const response = await storeFetch(collectionPath, { method: "GET" }, query);
+    if (response.status === 404) return documents;
+    if (!response.ok) {
+      throw new ServerConfigError("Team Firestore read failed.", "team-store-unavailable");
+    }
+    const body = (await response.json()) as {
+      documents?: TeamFirestoreDocument[];
+      nextPageToken?: string;
+    };
+    if (Array.isArray(body.documents)) documents.push(...body.documents);
+    pageToken = typeof body.nextPageToken === "string" ? body.nextPageToken : "";
+  } while (pageToken);
+  return documents;
+}
+
+export async function teamStoreDisplayName(uid: string): Promise<string> {
+  if (!/^[A-Za-z0-9:_-]{1,128}$/.test(uid)) return "ユーザー";
+  const response = await storeFetch(
+    "",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: "usernames" }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: "uid" },
+              op: "EQUAL",
+              value: { stringValue: uid },
+            },
+          },
+          limit: 1,
+        },
+      }),
+    },
+    ":runQuery",
+  );
+  if (!response.ok) return "ユーザー";
+  const rows = (await response.json()) as Array<{ document?: TeamFirestoreDocument }>;
+  const name = readTeamStringField(rows.find((row) => row.document)?.document ?? null, "name").trim();
+  return name || "ユーザー";
 }
 
 export async function teamStoreCreate(

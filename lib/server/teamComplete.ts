@@ -6,8 +6,14 @@ import {
   readTeamStringField,
   readTeamStringList,
   teamStoreCreate,
+  teamStoreDisplayName,
   teamStoreGet,
 } from "@/lib/server/teamFirestore";
+import {
+  teamCompleteMessage,
+  teamCompleteNotificationId,
+  writeTeamServerNotification,
+} from "@/lib/server/teamNotifications";
 
 const TEAM_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 const UID_PATTERN = /^[A-Za-z0-9:_-]{1,128}$/;
@@ -125,6 +131,28 @@ export async function completeTeamProof(input: {
   });
   if (created === "exists") {
     throw new TeamCompleteError(409, "already-completed", "今日はすでに達成しています。");
+  }
+
+  const actorName = await teamStoreDisplayName(uid);
+  const notificationId = teamCompleteNotificationId(teamId, date, uid);
+  const text = teamCompleteMessage(actorName, goal);
+  for (const memberId of memberIds) {
+    try {
+      await writeTeamServerNotification({
+        recipientId: memberId,
+        notificationId,
+        type: "team_complete",
+        actorId: uid,
+        actorName,
+        teamId,
+        text,
+      });
+    } catch (error) {
+      console.error(
+        "[TRUZ] team complete notification failed:",
+        error instanceof Error ? error.name : "unknown",
+      );
+    }
   }
 
   return { teamId, date, videoUrl };

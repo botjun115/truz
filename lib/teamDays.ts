@@ -9,6 +9,7 @@ import {
 } from "firebase/firestore";
 import { COLLECTIONS, teamDayDocId } from "@/lib/firebase/collections";
 import { tokyoDateParts } from "@/lib/questCheckin";
+import { notifyQuietly, notifyTeamGoal } from "@/lib/notifications";
 import { loadTeam } from "@/lib/teams";
 import type { TeamDay } from "@/types/team";
 
@@ -126,4 +127,19 @@ export async function setTeamDailyGoal(input: {
     setterName,
     setAt: serverTimestamp(),
   });
+
+  for (const memberId of team.memberIds) {
+    if (memberId === uid) continue;
+    await notifyQuietly(() =>
+      notifyTeamGoal({
+        db,
+        recipientId: memberId,
+        actorId: uid,
+        actorName: setterName,
+        teamId,
+        date,
+        goal,
+      }),
+    );
+  }
 }

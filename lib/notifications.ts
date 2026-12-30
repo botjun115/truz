@@ -25,6 +25,10 @@ const NOTIFICATION_TYPES: readonly NotificationType[] = [
   "follow_accepted",
   "like",
   "quest_checkin",
+  "team_invite",
+  "team_goal",
+  "team_complete",
+  "team_remind",
 ];
 
 const PENDING_OPEN_KEY = "truz-pending-notification-open";
@@ -33,7 +37,8 @@ const DELETE_BATCH_LIMIT = 400;
 export type NotificationOpenTarget =
   | { kind: "post"; targetId: string }
   | { kind: "profile"; targetId: string }
-  | { kind: "home"; targetId: string };
+  | { kind: "home"; targetId: string }
+  | { kind: "team"; targetId: string };
 
 type PendingNotificationOpen = NotificationOpenTarget & {
   notificationId: string;
@@ -98,6 +103,15 @@ export function notificationMessage(notification: AppNotification): string {
   if (notification.type === "quest_checkin") {
     return notification.text.trim() || "ちゃんとやってる？";
   }
+  if (notification.type === "team_invite") {
+    return notification.text.trim() || "チームに招待されました";
+  }
+  if (notification.type === "team_goal") {
+    return notification.text.trim() || "今日の目標が決まりました";
+  }
+  if (notification.type === "team_complete" || notification.type === "team_remind") {
+    return notification.text.trim() || "チームの通知があります";
+  }
   return "フォローリクエストを承認しました";
 }
 
@@ -109,6 +123,16 @@ export function notificationOpenTarget(
   }
   if (notification.type === "quest_checkin") {
     return { kind: "home", targetId: "home" };
+  }
+  if (notification.type === "team_invite") {
+    return { kind: "team", targetId: "list" };
+  }
+  if (
+    notification.type === "team_goal" ||
+    notification.type === "team_complete" ||
+    notification.type === "team_remind"
+  ) {
+    return notification.postId ? { kind: "team", targetId: notification.postId } : { kind: "team", targetId: "list" };
   }
   return notification.actorId ? { kind: "profile", targetId: notification.actorId } : null;
 }
@@ -286,6 +310,55 @@ export async function notifyFollowAccepted(input: {
   await deliverCreatedNotification(input.recipientId, result);
 }
 
+export async function notifyTeamInvite(input: {
+  db: Firestore;
+  recipientId: string;
+  actorId: string;
+  actorName: string;
+  teamId: string;
+  teamName: string;
+}): Promise<void> {
+  const teamName = input.teamName.trim().slice(0, 40) || "チーム";
+  const result = await writeNotification(
+    input.db,
+    input.recipientId,
+    `team_invite_${input.teamId}_${input.recipientId}`,
+    {
+      type: "team_invite",
+      actorId: input.actorId,
+      actorName: input.actorName,
+      postId: input.teamId,
+      text: `${teamName}に招待されました`,
+    },
+  );
+  await deliverCreatedNotification(input.recipientId, result);
+}
+
+export async function notifyTeamGoal(input: {
+  db: Firestore;
+  recipientId: string;
+  actorId: string;
+  actorName: string;
+  teamId: string;
+  date: string;
+  goal: string;
+}): Promise<void> {
+  const goal = input.goal.trim().slice(0, 40);
+  const result = await writeNotification(
+    input.db,
+    input.recipientId,
+    `team_goal_${input.teamId}_${input.date}`,
+    {
+      type: "team_goal",
+      actorId: input.actorId,
+      actorName: input.actorName,
+      postId: input.teamId,
+      text: goal ? `今日の目標は『${goal}』です` : "今日の目標が決まりました",
+    },
+  );
+  await deliverCreatedNotification(input.recipientId, result);
+}
+
 export function subscribeNotifications(
   db: Firestore,
   userId: string,
@@ -345,7 +418,7 @@ export async function notificationDestinationExists(
 ): Promise<boolean> {
   const target = notificationOpenTarget(notification);
   if (!target) return false;
-  if (target.kind === "profile" || target.kind === "home") return true;
+  if (target.kind === "profile" || target.kind === "home" || target.kind === "team") return true;
   const postSnap = await getDoc(doc(db, COLLECTIONS.feed, target.targetId));
   return postSnap.exists();
 }
@@ -359,7 +432,10 @@ function readPendingNotificationOpen(): PendingNotificationOpen | null {
     if (
       typeof parsed.notificationId !== "string" ||
       !parsed.notificationId ||
-      (parsed.kind !== "post" && parsed.kind !== "profile" && parsed.kind !== "home") ||
+      (parsed.kind !== "post" &&
+        parsed.kind !== "profile" &&
+        parsed.kind !== "home" &&
+        parsed.kind !== "team") ||
       typeof parsed.targetId !== "string" ||
       !parsed.targetId
     ) {

@@ -158,6 +158,20 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/feed/$(request.resource.data.postId)).data.authorId == userId
             && exists(/databases/$(database)/documents/likes/$(request.resource.data.postId + "_" + request.auth.uid))
           )
+          || (
+            request.resource.data.type == "team_invite"
+            && request.resource.data.postId.size() > 0
+            && exists(/databases/$(database)/documents/teamInvites/$(request.resource.data.postId + "_" + userId))
+            && get(/databases/$(database)/documents/teamInvites/$(request.resource.data.postId + "_" + userId)).data.fromId == request.auth.uid
+            && get(/databases/$(database)/documents/teamInvites/$(request.resource.data.postId + "_" + userId)).data.toId == userId
+          )
+          || (
+            request.resource.data.type == "team_goal"
+            && request.resource.data.postId.size() > 0
+            && isTeamMember(request.resource.data.postId)
+            && userId in teamDoc(request.resource.data.postId).data.memberIds
+            && request.auth.uid == todayTeamSetterId(request.resource.data.postId)
+          )
         );
     }
 

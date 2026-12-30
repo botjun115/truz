@@ -23,6 +23,7 @@ import {
   teamMemberDocId,
 } from "@/lib/firebase/collections";
 import { loadUserDisplayNames } from "@/lib/follows";
+import { notifyQuietly, notifyTeamInvite } from "@/lib/notifications";
 import { tokyoDateParts } from "@/lib/questCheckin";
 import { TEAM_INITIAL_LEVEL } from "@/types/team";
 import type { Team, TeamInvite } from "@/types/team";
@@ -347,6 +348,16 @@ export async function inviteFollowedUser(input: {
     createdAt: serverTimestamp(),
   });
   await batch.commit();
+  await notifyQuietly(() =>
+    notifyTeamInvite({
+      db,
+      recipientId: toId,
+      actorId: fromId,
+      actorName: fromName,
+      teamId,
+      teamName: team.name,
+    }),
+  );
 }
 
 export async function acceptTeamInvite(

@@ -11,6 +11,7 @@ import { TeamProofRecorder } from "@/components/Team/TeamProofRecorder";
 import { ROUTES } from "@/constants/routes";
 import { useAuth } from "@/context/AuthContext";
 import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
+import { useConfirmOpenedNotification } from "@/hooks/useConfirmOpenedNotification";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { db } from "@/lib/firebase/firebase";
 import { loadUserDisplayNames } from "@/lib/follows";
@@ -46,6 +47,7 @@ export function TeamScreen({ teamId }: { teamId: string }) {
   const [dayNumber] = useState(() => tokyoDayNumber());
   const setterId = team ? teamSetterId(team.memberOrder, dayNumber) : null;
   const isSetter = Boolean(uid && setterId === uid);
+  useConfirmOpenedNotification(Boolean(team), { kind: "team", targetId: teamId });
 
   useEffect(() => {
     namesRef.current = memberNames;

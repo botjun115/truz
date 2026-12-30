@@ -28,7 +28,7 @@ interface TokenCache {
 
 interface QueryDocument {
   name?: string;
-  fields?: Record<string, { stringValue?: string }>;
+  fields?: Record<string, unknown>;
 }
 
 const tokenCache = new Map<string, TokenCache>();
@@ -259,8 +259,99 @@ async function deleteDocuments(documents: QueryDocument[]): Promise<void> {
 }
 
 function stringField(document: QueryDocument, field: string): string {
-  const value = document.fields?.[field]?.stringValue;
-  return typeof value === "string" ? value : "";
+  const value = document.fields?.[field];
+  if (!value || typeof value !== "object" || !("stringValue" in value)) return "";
+  const stringValue = (value as { stringValue?: unknown }).stringValue;
+  return typeof stringValue === "string" ? stringValue : "";
+}
+
+function stringListField(document: QueryDocument, field: string): string[] {
+  const value = document.fields?.[field];
+  if (!value || typeof value !== "object" || !("arrayValue" in value)) return [];
+  const values = (value as { arrayValue?: { values?: unknown } }).arrayValue?.values;
+  if (!Array.isArray(values)) return [];
+  return values.flatMap((item) => {
+    if (!item || typeof item !== "object" || !("stringValue" in item)) return [];
+    const stringValue = (item as { stringValue?: unknown }).stringValue;
+    return typeof stringValue === "string" && stringValue ? [stringValue] : [];
+  });
+}
+
+function arrayField(values: string[]) {
+  return { arrayValue: { values: values.map((value) => ({ stringValue: value })) } };
+}
+
+async function readDocument(path: string): Promise<QueryDocument | null> {
+  const response = await storeFetch(path, { method: "GET" });
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new ServerConfigError("Account data could not be read.");
+  }
+  return (await response.json()) as QueryDocument;
+}
+
+async function patchDocument(path: string, fields: Record<string, unknown>, fieldPaths: string[]): Promise<void> {
+  const mask = fieldPaths.map((field) => `updateMask.fieldPaths=${encodeURIComponent(field)}`).join("&");
+  const response = await storeFetch(path, {
+    method: "PATCH",
+    body: JSON.stringify({ fields }),
+  }, `?${mask}`);
+  if (!response.ok) {
+    throw new ServerConfigError("Account data could not be deleted.");
+  }
+}
+
+async function deleteTeamDataForUser(uid: string): Promise<void> {
+  const memberships = await queryDocuments("teamMembers", "uid", uid);
+  for (const membership of memberships) {
+    const teamId = stringField(membership, "teamId");
+    if (!teamId) continue;
+    const team = await readDocument(`teams/${teamId}`);
+    if (!team) {
+      const membershipPath = typeof membership.name === "string" ? documentPathFromName(membership.name) : null;
+      if (membershipPath) await deleteDocument(membershipPath);
+      continue;
+    }
+
+    const memberIds = stringListField(team, "memberIds").filter((memberId) => memberId !== uid);
+    const memberOrder = stringListField(team, "memberOrder").filter((memberId) => memberId !== uid);
+    if (memberIds.length === 0) {
+      const days = await listDocuments("teamDays");
+      await deleteDocuments(days.filter((day) => stringField(day, "teamId") === teamId));
+      const completions = await listDocuments("teamCompletions");
+      await deleteDocuments(completions.filter((completion) => stringField(completion, "teamId") === teamId));
+      const invites = await listDocuments("teamInvites");
+      await deleteDocuments(invites.filter((invite) => stringField(invite, "teamId") === teamId));
+      const members = await listDocuments("teamMembers");
+      await deleteDocuments(members.filter((member) => stringField(member, "teamId") === teamId));
+      await deleteDocument(`teams/${teamId}`);
+      continue;
+    }
+
+    const nextOwner = stringField(team, "ownerId") === uid ? memberOrder[0] ?? memberIds[0] : stringField(team, "ownerId");
+    await patchDocument(
+      `teams/${teamId}`,
+      {
+        memberIds: arrayField(memberIds),
+        memberOrder: arrayField(memberOrder),
+        ownerId: { stringValue: nextOwner },
+      },
+      ["memberIds", "memberOrder", "ownerId"],
+    );
+    if (nextOwner && nextOwner !== uid) {
+      await patchDocument(
+        `teamMembers/${teamId}_${nextOwner}`,
+        { role: { stringValue: "owner" } },
+        ["role"],
+      );
+    }
+    const membershipPath = typeof membership.name === "string" ? documentPathFromName(membership.name) : null;
+    if (membershipPath) await deleteDocument(membershipPath);
+  }
+
+  await deleteDocuments(await queryDocuments("teamInvites", "fromId", uid));
+  await deleteDocuments(await queryDocuments("teamInvites", "toId", uid));
+  await deleteDocuments(await queryDocuments("teamCompletions", "uid", uid));
 }
 
 async function deletePostTree(postPath: string): Promise<void> {
@@ -356,6 +447,7 @@ export async function deleteOwnAccount(uid: string): Promise<void> {
   await deleteDocuments(await queryDocuments("followRequests", "fromId", uid));
   await deleteDocuments(await queryDocuments("followRequests", "toId", uid));
   await deleteDocuments(await queryDocuments("usernames", "uid", uid));
+  await deleteTeamDataForUser(uid);
   await deleteActorNotifications(uid);
   await deleteDocument(`profileShares/${uid}`);
   await deleteDocument(`profileComments/${uid}`);

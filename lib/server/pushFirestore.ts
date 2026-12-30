@@ -15,6 +15,11 @@ const DATASTORE_SCOPE = "https://www.googleapis.com/auth/datastore";
 const USER_CHILD_PATH =
   /^users\/[A-Za-z0-9:_-]{1,128}\/(notifications|pushSubscriptions|pushDeliveries)(\/[A-Za-z0-9_-]{1,256})?$/;
 const QUEST_REMINDER_PATH = /^questReminders(\/[A-Za-z0-9:_-]{1,128})?$/;
+const TEAM_COLLECTION_PATH = /^teams$/;
+const TEAM_DOC_PATH = /^teams\/[A-Za-z0-9_-]{1,128}$/;
+const TEAM_DAY_PATH = /^teamDays\/[A-Za-z0-9_-]{1,128}_[0-9]{8}$/;
+const TEAM_COMPLETION_PATH =
+  /^teamCompletions\/[A-Za-z0-9_-]{1,128}_[0-9]{8}_[A-Za-z0-9:_-]{1,128}$/;
 
 export interface PushFirestoreDocument {
   name?: string;
@@ -42,7 +47,14 @@ function emulatorFlag(): boolean {
 }
 
 function assertSafePath(path: string): void {
-  if (!USER_CHILD_PATH.test(path) && !QUEST_REMINDER_PATH.test(path)) {
+  if (
+    !USER_CHILD_PATH.test(path) &&
+    !QUEST_REMINDER_PATH.test(path) &&
+    !TEAM_COLLECTION_PATH.test(path) &&
+    !TEAM_DOC_PATH.test(path) &&
+    !TEAM_DAY_PATH.test(path) &&
+    !TEAM_COMPLETION_PATH.test(path)
+  ) {
     throw new ServerConfigError("Refusing to access an unexpected Push Firestore path.");
   }
 }

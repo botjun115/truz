@@ -38,6 +38,16 @@ export function pushMessageForNotification(
   } else if (notification.type === "quest_checkin") {
     body = notification.text.trim().slice(0, 80) || "ちゃんとやってる？";
     url = "/";
+  } else if (notification.type === "team_invite") {
+    body = notification.text.trim().slice(0, 80) || "チームに招待されました";
+    url = "/team";
+  } else if (
+    notification.type === "team_goal" ||
+    notification.type === "team_complete" ||
+    notification.type === "team_remind"
+  ) {
+    body = notification.text.trim().slice(0, 80) || "チームの通知があります";
+    url = notification.postId ? `/team/${safePath(notification.postId)}` : "/team";
   }
   const image =
     typeof imageUrl === "string" && imageUrl.startsWith("https://") ? imageUrl : undefined;

@@ -10,6 +10,8 @@ function safeAppUrl(value) {
     value === "/" ||
     value === "/notifications" ||
     value === "/profile" ||
+    value === "/team" ||
+    value.startsWith("/team/") ||
     value.startsWith("/post/") ||
     value.startsWith("/profile/")
   ) {
