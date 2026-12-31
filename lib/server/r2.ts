@@ -1,6 +1,6 @@
 import "server-only";
 
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { ServerConfigError } from "@/lib/server/errors";
 
@@ -134,4 +134,40 @@ export async function createPresignedUpload(input: {
     expiresIn: input.expiresInSeconds,
     signingDate,
   });
+}
+
+export function objectKeyFromPublicUrl(videoUrl: string): string | null {
+  let baseUrl: string;
+  try {
+    baseUrl = publicObjectBaseUrl();
+  } catch {
+    return null;
+  }
+  if (!videoUrl.startsWith(`${baseUrl}/`)) return null;
+  const encodedKey = videoUrl.slice(baseUrl.length + 1);
+  if (!encodedKey || encodedKey.includes("..") || encodedKey.includes("\\")) return null;
+  let key: string;
+  try {
+    key = encodedKey
+      .split("/")
+      .map((segment) => decodeURIComponent(segment))
+      .join("/");
+  } catch {
+    return null;
+  }
+  if (!key.startsWith("users/") || key.includes("..") || key.includes("\\")) return null;
+  return key;
+}
+
+export async function deletePublicObject(key: string): Promise<void> {
+  if (!key.startsWith("users/") || key.includes("..") || key.includes("\\")) {
+    throw new ServerConfigError("R2 object key is invalid.", "public-url-not-configured");
+  }
+  const config = readR2Config();
+  await getR2Client(config).send(
+    new DeleteObjectCommand({
+      Bucket: config.bucketName,
+      Key: key,
+    }),
+  );
 }

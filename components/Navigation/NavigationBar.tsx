@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Bell, Home, Search, User, type LucideIcon } from "lucide-react";
 import { FloatingButton } from "@/components/Buttons/FloatingButton";
 import { useCreateQuest } from "@/context/CreateQuestContext";
+import { useRegisterGate } from "@/context/RegisterGateContext";
 import { ROUTES } from "@/constants/routes";
 import { useNotifications } from "@/hooks/useNotifications";
 
@@ -63,6 +64,7 @@ export function NavigationBar() {
   const pathname = usePathname();
   const router = useRouter();
   const { openSheet } = useCreateQuest();
+  const { requireRegister } = useRegisterGate();
   const { unreadCount } = useNotifications();
 
   const navigate = (href: string) => router.push(href);
@@ -73,7 +75,13 @@ export function NavigationBar() {
         {LEFT_TABS.map((tab) => (
           <NavLink key={tab.href} tab={tab} active={pathname === tab.href} onNavigate={navigate} />
         ))}
-        <FloatingButton onClick={openSheet} ariaLabel="作成" />
+        <FloatingButton
+          onClick={() => {
+            if (!requireRegister()) return;
+            openSheet();
+          }}
+          ariaLabel="作成"
+        />
         {RIGHT_TABS.map((tab) => (
           <NavLink
             key={tab.href}

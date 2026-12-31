@@ -6,6 +6,8 @@ import { FollowingRail } from "@/components/Feed/FollowingRail";
 import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
 import { APP_NAME } from "@/constants/config";
 import { ROUTES } from "@/constants/routes";
+import { useAuth } from "@/context/AuthContext";
+import { useRegisterGate } from "@/context/RegisterGateContext";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { resolveOwnAvatarUrl } from "@/lib/publicAvatar";
 import type { FeedTab } from "@/types/feed";
@@ -27,6 +29,8 @@ export function HomeHeader({
   followingAvatars = {},
 }: HomeHeaderProps) {
   const router = useRouter();
+  const { accountEmail } = useAuth();
+  const { openRegister } = useRegisterGate();
   const { profile } = useUserProfile();
 
   return (
@@ -57,6 +61,15 @@ export function HomeHeader({
         <div className="mt-4">
           <FeedTabs tab={tab} onChange={onTabChange} onOpenTeam={() => router.push(ROUTES.team)} />
         </div>
+        {accountEmail ? null : (
+          <button
+            type="button"
+            onClick={openRegister}
+            className="mt-3 pb-1.5 text-left text-[15px] leading-6 text-soft"
+          >
+            投稿やフォローをするには、<span className="font-semibold text-ink">登録</span>
+          </button>
+        )}
       </div>
     </header>
   );

@@ -8,6 +8,7 @@ import { TextPostCard } from "@/components/Feed/TextPostCard";
 import { HomeHeader } from "@/components/Header/HomeHeader";
 import { EASE } from "@/constants/animation";
 import { useAuth } from "@/context/AuthContext";
+import { useRegisterGate } from "@/context/RegisterGateContext";
 import { useCreateQuest } from "@/context/CreateQuestContext";
 import { useQuestContext } from "@/context/QuestContext";
 import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
@@ -107,6 +108,7 @@ export function HomeFeed() {
   const { quests } = useQuestContext();
   const { user } = useAuth();
   const { profile, hydrated, update } = useUserProfile();
+  const { requireRegister } = useRegisterGate();
   const { startEndFlow, startMomentFlow, momentPhotos } = useCreateQuest();
   const sharedPosts = useFeedPosts();
   const [avatarEpoch, setAvatarEpoch] = useState(0);
@@ -324,8 +326,14 @@ export function HomeFeed() {
             ) : null}
             <FeedList
               items={activeItems}
-              onEndQuest={startEndFlow}
-              onAddMoment={startMomentFlow}
+              onEndQuest={(questId, questName) => {
+                if (!requireRegister()) return;
+                startEndFlow(questId, questName);
+              }}
+              onAddMoment={(questId, questName) => {
+                if (!requireRegister()) return;
+                startMomentFlow(questId, questName);
+              }}
               canAddMoment={momentPhotos.length < MAX_MOMENT_CARDS}
             />
             {sharedCards.map((row) =>

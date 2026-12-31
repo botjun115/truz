@@ -10,6 +10,7 @@ import { ZoomablePhoto } from "@/components/Media/PhotoLightbox";
 import { ProfileAvatar } from "@/components/Profile/ProfileAvatar";
 import { ROUTES } from "@/constants/routes";
 import { useAuth } from "@/context/AuthContext";
+import { useRegisterGate } from "@/context/RegisterGateContext";
 import { usePostComments } from "@/hooks/usePostComments";
 import { db } from "@/lib/firebase/firebase";
 import { likePost, loadPostLiked, unlikePost } from "@/lib/likes";
@@ -24,6 +25,7 @@ export function TextPostCard({
 }) {
   const router = useRouter();
   const { user } = useAuth();
+  const { requireRegister } = useRegisterGate();
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentText, setCommentText] = useState("");
   const [liked, setLiked] = useState(false);
@@ -49,6 +51,7 @@ export function TextPostCard({
   }, [post.id, user?.id]);
 
   const toggleLike = async () => {
+    if (!requireRegister()) return;
     if (!user?.id || likeBusy) return;
     const next = !liked;
     setLiked(next);
@@ -73,6 +76,7 @@ export function TextPostCard({
   };
 
   const submitComment = async () => {
+    if (!requireRegister()) return;
     const trimmed = commentText.trim();
     if (!trimmed || comments.submitting) return;
     try {

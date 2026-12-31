@@ -19,6 +19,7 @@ import { tokyoDateParts } from "@/lib/questCheckin";
 import { formatTeamLevel } from "@/lib/teamLevel";
 import { subscribeTeamCompletions } from "@/lib/teamCompletions";
 import { setTeamDailyGoal, subscribeTeamDay, teamSetterId, tokyoDayNumber } from "@/lib/teamDays";
+import { isTeamCompletionVisible } from "@/lib/teamCompletionExpiry";
 import { inviteFollowedUser, leaveTeam, loadInvitableFollows, subscribeTeam } from "@/lib/teams";
 import type { Team, TeamCompletion, TeamDay } from "@/types/team";
 
@@ -44,8 +45,9 @@ export function TeamScreen({ teamId }: { teamId: string }) {
   const [leaveBusy, setLeaveBusy] = useState(false);
   const namesRef = useRef<Record<string, string>>({});
   const avatars = useAuthorAvatars(team?.memberIds ?? []);
-  const [today] = useState(() => tokyoDateParts(Date.now()).yyyymmdd);
-  const [dayNumber] = useState(() => tokyoDayNumber());
+  const [today, setToday] = useState(() => tokyoDateParts(Date.now()).yyyymmdd);
+  const [dayNumber, setDayNumber] = useState(() => tokyoDayNumber());
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const setterId = team ? teamSetterId(team.memberOrder, dayNumber) : null;
   const isSetter = Boolean(uid && setterId === uid);
   useConfirmOpenedNotification(Boolean(team), { kind: "team", targetId: teamId });
@@ -53,6 +55,17 @@ export function TeamScreen({ teamId }: { teamId: string }) {
   useEffect(() => {
     namesRef.current = memberNames;
   }, [memberNames]);
+
+  useEffect(() => {
+    const tick = () => {
+      const now = Date.now();
+      setNowMs(now);
+      setToday(tokyoDateParts(now).yyyymmdd);
+      setDayNumber(tokyoDayNumber(now));
+    };
+    const timer = window.setInterval(tick, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!uid) return;
@@ -123,6 +136,11 @@ export function TeamScreen({ teamId }: { teamId: string }) {
   }, [memberKey, teamId, today, uid]);
 
   const screenLoading = Boolean(uid) && (loading || (Boolean(team) && !namesReady));
+  const visibleCompletions = Object.fromEntries(
+    Object.entries(completions).filter(([, completion]) =>
+      isTeamCompletionVisible(completion, today, nowMs),
+    ),
+  );
   const selfCompleted = Boolean(uid && completions[uid]);
   const canRecord = Boolean(uid && day?.goal && !selfCompleted);
 
@@ -264,6 +282,7 @@ export function TeamScreen({ teamId }: { teamId: string }) {
               memberLabel={memberLabel}
               avatars={avatars}
               completions={completions}
+              visibleCompletions={visibleCompletions}
             />
 
             {uid && team.ownerId !== uid ? (

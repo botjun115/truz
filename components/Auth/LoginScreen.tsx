@@ -8,7 +8,13 @@ import { useAuth } from "@/context/AuthContext";
 
 type LoginMode = "login" | "reset";
 
-export function LoginScreen({ onCreateAccount }: { onCreateAccount: () => void }) {
+export function LoginScreen({
+  onCreateAccount,
+  onBrowse,
+}: {
+  onCreateAccount: () => void;
+  onBrowse?: () => void;
+}) {
   const { signInWithEmail, resetPassword } = useAuth();
   const reduceMotion = useReducedMotion();
   const [mode, setMode] = useState<LoginMode>("login");
@@ -177,6 +183,15 @@ export function LoginScreen({ onCreateAccount }: { onCreateAccount: () => void }
               >
                 新しいアカウントを作成
               </motion.button>
+            ) : null}
+            {onBrowse ? (
+              <button
+                type="button"
+                onClick={onBrowse}
+                className="mt-4 w-full text-center text-sm text-soft"
+              >
+                フィードに戻る
+              </button>
             ) : null}
           </motion.div>
         </AnimatePresence>

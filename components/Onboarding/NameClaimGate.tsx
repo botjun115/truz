@@ -13,7 +13,7 @@ import {
 } from "@/lib/uniqueName";
 
 export function NameClaimGate({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, accountEmail } = useAuth();
   const { profile, hydrated, update } = useUserProfile();
   const [status, setStatus] = useState<"checking" | "ready" | "rename" | "error">("checking");
   const [name, setName] = useState(profile.name);
@@ -23,6 +23,10 @@ export function NameClaimGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!user || !hydrated) return;
+    if (!accountEmail) {
+      setStatus("ready");
+      return;
+    }
     let cancelled = false;
     setStatus("checking");
     setError(null);
@@ -45,7 +49,7 @@ export function NameClaimGate({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [user, hydrated, profile.name, retryKey]);
+  }, [user, hydrated, profile.name, retryKey, accountEmail]);
 
   const saveNewName = async () => {
     if (!user) return;

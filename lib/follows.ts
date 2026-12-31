@@ -318,6 +318,22 @@ export async function loadFollowerCount(db: Firestore, userId: string): Promise<
   return snapshot.size;
 }
 
+export async function loadRegisteredUsers(
+  db: Firestore,
+): Promise<Array<{ id: string; name: string }>> {
+  const snapshot = await getDocs(collection(db, "usernames"));
+  const people: Array<{ id: string; name: string }> = [];
+  const seen = new Set<string>();
+  snapshot.forEach((nameDoc) => {
+    const data = nameDoc.data();
+    if (typeof data.uid !== "string" || !data.uid || seen.has(data.uid)) return;
+    if (typeof data.name !== "string" || !data.name.trim()) return;
+    seen.add(data.uid);
+    people.push({ id: data.uid, name: data.name.trim() });
+  });
+  return people;
+}
+
 export async function loadUserDisplayNames(
   db: Firestore,
   userIds: string[],

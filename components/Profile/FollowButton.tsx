@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRegisterGate } from "@/context/RegisterGateContext";
 import { db } from "@/lib/firebase/firebase";
 import {
   cancelFollowRequest,
@@ -23,6 +24,7 @@ export function FollowButton({
   targetIsPrivate?: boolean;
   fullWidth?: boolean;
 }) {
+  const { requireRegister } = useRegisterGate();
   const [relation, setRelation] = useState<FollowRelation>("none");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +49,7 @@ export function FollowButton({
 
   const onClick = async () => {
     if (busy) return;
+    if (!requireRegister()) return;
     if (!viewerId) {
       setError("ログインしていないためフォローできません。");
       return;

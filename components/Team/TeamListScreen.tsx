@@ -9,6 +9,7 @@ import { NavigationBar } from "@/components/Navigation/NavigationBar";
 import { TeamCreateSheet } from "@/components/Team/TeamCreateSheet";
 import { ROUTES } from "@/constants/routes";
 import { useAuth } from "@/context/AuthContext";
+import { useRegisterGate } from "@/context/RegisterGateContext";
 import { useConfirmOpenedNotification } from "@/hooks/useConfirmOpenedNotification";
 import { db } from "@/lib/firebase/firebase";
 import {
@@ -25,6 +26,7 @@ import type { Team, TeamInvite } from "@/types/team";
 export function TeamListScreen() {
   const router = useRouter();
   const { user } = useAuth();
+  const { requireRegister } = useRegisterGate();
   const uid = user?.id ?? null;
   useConfirmOpenedNotification(true, { kind: "team", targetId: "list" });
   const [teams, setTeams] = useState<Team[]>([]);
@@ -143,6 +145,7 @@ export function TeamListScreen() {
           <button
             type="button"
             onClick={() => {
+              if (!requireRegister()) return;
               setCreateError(null);
               setCreateOpen(true);
             }}
@@ -201,7 +204,14 @@ export function TeamListScreen() {
               title="まだチームがありません"
               description="チームを作るか、フォロー中の人からの招待を待ってください。"
               action={
-                <button type="button" onClick={() => setCreateOpen(true)} className="btn-primary">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!requireRegister()) return;
+                    setCreateOpen(true);
+                  }}
+                  className="btn-primary"
+                >
                   チームを作る
                 </button>
               }

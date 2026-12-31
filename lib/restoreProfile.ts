@@ -41,20 +41,24 @@ export async function restoreProfileFromAccount(
   db: Firestore,
   uid: string,
 ): Promise<Partial<UserProfile> | null> {
-  const snapshot = await getDocs(query(collection(db, "usernames"), where("uid", "==", uid)));
   let reservedName = "";
-  snapshot.forEach((nameDoc) => {
-    const name = nameDoc.data().name;
-    if (!reservedName && typeof name === "string" && name.trim()) {
-      reservedName = name.trim();
-    }
-  });
+  try {
+    const snapshot = await getDocs(query(collection(db, "usernames"), where("uid", "==", uid)));
+    snapshot.forEach((nameDoc) => {
+      const name = nameDoc.data().name;
+      if (!reservedName && typeof name === "string" && name.trim()) {
+        reservedName = name.trim();
+      }
+    });
+  } catch {
+    reservedName = "";
+  }
 
   const [avatarPublicUrl, coverPublicUrl, isPrivate, postedName] = await Promise.all([
-    loadUserAvatar(db, uid),
-    loadUserCover(db, uid),
-    loadUserPrivacy(db, uid),
-    reservedName ? Promise.resolve("") : loadNameFromPosts(db, uid),
+    loadUserAvatar(db, uid).catch(() => null),
+    loadUserCover(db, uid).catch(() => null),
+    loadUserPrivacy(db, uid).catch(() => false),
+    reservedName ? Promise.resolve("") : loadNameFromPosts(db, uid).catch(() => ""),
   ]);
 
   const name = reservedName || postedName;

@@ -43,12 +43,14 @@ export function TeamMemberStatusList({
   memberLabel,
   avatars,
   completions,
+  visibleCompletions,
 }: {
   team: Team;
   setterId: string | null;
   memberLabel: (memberId: string) => string;
   avatars: Record<string, string | null>;
   completions: Record<string, TeamCompletion>;
+  visibleCompletions: Record<string, TeamCompletion>;
 }) {
   return (
     <section>
@@ -58,6 +60,7 @@ export function TeamMemberStatusList({
       <ul className="border-y border-line">
         {team.memberOrder.map((memberId) => {
           const completion = completions[memberId];
+          const visibleCompletion = visibleCompletions[memberId];
           return (
             <li key={memberId} className="flex flex-col gap-3 border-b border-line px-5 py-4 last:border-b-0">
               <div className="flex items-center gap-3">
@@ -77,7 +80,9 @@ export function TeamMemberStatusList({
                   </span>
                 </span>
               </div>
-              {completion ? <TeamCompletionVideo key={completion.videoUrl} src={completion.videoUrl} /> : null}
+              {visibleCompletion ? (
+                <TeamCompletionVideo key={visibleCompletion.videoUrl} src={visibleCompletion.videoUrl} />
+              ) : null}
             </li>
           );
         })}

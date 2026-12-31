@@ -11,6 +11,7 @@ import {
   teamRemindSelfNotificationId,
   writeTeamServerNotification,
 } from "@/lib/server/teamNotifications";
+import { cleanupExpiredTeamCompletions } from "@/lib/server/teamCompletionCleanup";
 import { applyTeamLevelForMorning } from "@/lib/server/teamLevel";
 import {
   pushStoreGet,
@@ -146,6 +147,15 @@ export async function sendTeamReminders(slot: TeamReminderSlot): Promise<{
       });
       if (selfNotice === "created") created += 1;
     }
+  }
+
+  try {
+    await cleanupExpiredTeamCompletions(now);
+  } catch (error) {
+    console.error(
+      "[TRUZ] team completion cleanup failed:",
+      error instanceof Error ? error.name : "unknown",
+    );
   }
 
   return { considered: teams.length, created, skipped };

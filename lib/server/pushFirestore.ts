@@ -20,6 +20,7 @@ const TEAM_DOC_PATH = /^teams\/[A-Za-z0-9_-]{1,128}$/;
 const TEAM_DAY_PATH = /^teamDays\/[A-Za-z0-9_-]{1,128}_[0-9]{8}$/;
 const TEAM_COMPLETION_PATH =
   /^teamCompletions\/[A-Za-z0-9_-]{1,128}_[0-9]{8}_[A-Za-z0-9:_-]{1,128}$/;
+const TEAM_COMPLETION_COLLECTION_PATH = /^teamCompletions$/;
 
 export interface PushFirestoreDocument {
   name?: string;
@@ -53,7 +54,8 @@ function assertSafePath(path: string): void {
     !TEAM_COLLECTION_PATH.test(path) &&
     !TEAM_DOC_PATH.test(path) &&
     !TEAM_DAY_PATH.test(path) &&
-    !TEAM_COMPLETION_PATH.test(path)
+    !TEAM_COMPLETION_PATH.test(path) &&
+    !TEAM_COMPLETION_COLLECTION_PATH.test(path)
   ) {
     throw new ServerConfigError("Refusing to access an unexpected Push Firestore path.");
   }

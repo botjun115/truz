@@ -11,6 +11,7 @@ import { PhotoLightbox, VideoLightbox, ZoomablePhoto } from "@/components/Media/
 import { loadPostedClipObjectUrls, loadPostedClipUrls } from "@/lib/clipStorage";
 import { ROUTES } from "@/constants/routes";
 import { useAuth } from "@/context/AuthContext";
+import { useRegisterGate } from "@/context/RegisterGateContext";
 import { usePostComments } from "@/hooks/usePostComments";
 import { db } from "@/lib/firebase/firebase";
 import { likePost, loadPostLiked, unlikePost } from "@/lib/likes";
@@ -344,6 +345,7 @@ export function FeedCard({
 
   const router = useRouter();
   const { user: currentUser } = useAuth();
+  const { requireRegister } = useRegisterGate();
   const openAuthorProfile = () => {
     const authorId = item.author?.id;
     if (!authorId) return;
@@ -456,6 +458,7 @@ export function FeedCard({
   const displayedCommentCount =
     initialCommentCount + comments.length;
   const toggleLike = async () => {
+    if (!requireRegister()) return;
     if (!currentUser?.id || likeBusy) return;
     const next = !liked;
     setLiked(next);
@@ -480,6 +483,7 @@ export function FeedCard({
   };
 
   const submitComment = async () => {
+    if (!requireRegister()) return;
     const trimmed = commentText.trim();
 
     if (!trimmed || commentSubmitting) {

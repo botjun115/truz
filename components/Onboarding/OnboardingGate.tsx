@@ -10,6 +10,7 @@ import { OnboardingScreen } from "@/components/Onboarding/OnboardingScreen";
 import { APP_NAME } from "@/constants/config";
 import { DURATION, EASE } from "@/constants/animation";
 import { useAuth } from "@/context/AuthContext";
+import { RegisterGateProvider } from "@/context/RegisterGateContext";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import {
   clearWelcomeBackPending,
@@ -22,11 +23,11 @@ import { resolveOwnAvatarUrl } from "@/lib/publicAvatar";
 import { restoreProfileFromAccount } from "@/lib/restoreProfile";
 
 export function OnboardingGate({ children }: { children: React.ReactNode }) {
-  const { user, status, isAnonymous } = useAuth();
+  const { user, status, isAnonymous, accountEmail } = useAuth();
   const { profile, hydrated, needsSetup, update } = useUserProfile();
   const reduceMotion = useReducedMotion();
   const [restoredUid, setRestoredUid] = useState<string | null>(null);
-  const [creatingAccount, setCreatingAccount] = useState(false);
+  const [accountStep, setAccountStep] = useState<"app" | "signup" | "login">("app");
   const welcomeBack = useSyncExternalStore(
     subscribeWelcomeBack,
     isWelcomeBackPending,
@@ -45,6 +46,7 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
 
     let cancelled = false;
     void restoreProfileFromAccount(db, user.id)
+      .catch(() => restoreProfileFromAccount(db, user.id))
       .then((restored) => {
         if (cancelled) return;
         if (restored) {
@@ -68,13 +70,14 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
     status === "loading" ||
     (status === "authenticated" && !hydrated) ||
     restoring;
-  const showSignup = !loading && creatingAccount && isAnonymous && needsSetup;
+  const hasEmail = Boolean(accountEmail);
+  const showSignup = !loading && accountStep === "signup" && !hasEmail;
   const showLogin =
     !loading &&
     !showSignup &&
-    (status !== "authenticated" || (isAnonymous && needsSetup && !creatingAccount));
+    ((accountStep === "login" && !hasEmail) || status !== "authenticated");
   const showOnboarding =
-    !loading && status === "authenticated" && needsSetup && !isAnonymous;
+    !loading && status === "authenticated" && needsSetup && hasEmail;
   const showWelcomeBack =
     !loading &&
     welcomeBack &&
@@ -88,7 +91,12 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
     clearWelcomeBackPending();
   }, []);
 
+  const openRegister = useCallback(() => {
+    setAccountStep("signup");
+  }, []);
+
   return (
+    <RegisterGateProvider openRegister={openRegister}>
     <AnimatePresence mode="wait">
       {loading ? (
         <motion.div
@@ -115,7 +123,10 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
           exit={{ opacity: 0 }}
           transition={fade}
         >
-          <LoginScreen onCreateAccount={() => setCreatingAccount(true)} />
+          <LoginScreen
+            onCreateAccount={() => setAccountStep("signup")}
+            onBrowse={status === "authenticated" ? () => setAccountStep("app") : undefined}
+          />
         </motion.div>
       ) : null}
 
@@ -127,7 +138,7 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
           exit={{ opacity: 0 }}
           transition={fade}
         >
-          <SignupScreen onBack={() => setCreatingAccount(false)} />
+          <SignupScreen onBack={() => setAccountStep("login")} />
         </motion.div>
       ) : null}
 
@@ -174,5 +185,6 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
         </motion.div>
       ) : null}
     </AnimatePresence>
+    </RegisterGateProvider>
   );
 }

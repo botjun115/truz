@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { EmptyState } from "@/components/Feedback/EmptyState";
@@ -13,6 +13,8 @@ import { useAuthorAvatars } from "@/hooks/useAuthorAvatars";
 import { useAuthorPrivacy } from "@/hooks/useAuthorPrivacy";
 import { useFeedPosts } from "@/hooks/useFeedPosts";
 import { useFollowingIds } from "@/hooks/useFollowingIds";
+import { db } from "@/lib/firebase/firebase";
+import { loadRegisteredUsers } from "@/lib/follows";
 import { canViewAuthorPosts } from "@/lib/privacy";
 import { isQuestFeedPost, type TextPost } from "@/lib/textPost";
 import { normalizeProfileName } from "@/lib/uniqueName";
@@ -33,9 +35,27 @@ export function SearchScreen() {
   const { posts, loading, error } = useFeedPosts();
   const followingIds = useFollowingIds();
   const [query, setQuery] = useState("");
+  const [registeredUsers, setRegisteredUsers] = useState<Array<{ id: string; name: string }>>([]);
   const normalizedQuery = normalizeProfileName(query);
 
-  const authorIds = useMemo(() => posts.map((post) => post.authorId), [posts]);
+  useEffect(() => {
+    let cancelled = false;
+    void loadRegisteredUsers(db)
+      .then((people) => {
+        if (!cancelled) setRegisteredUsers(people);
+      })
+      .catch(() => {
+        if (!cancelled) setRegisteredUsers([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const authorIds = useMemo(
+    () => [...posts.map((post) => post.authorId), ...registeredUsers.map((person) => person.id)],
+    [posts, registeredUsers],
+  );
   const authorPrivacy = useAuthorPrivacy(authorIds);
   const publicAvatars = useAuthorAvatars(authorIds);
 
@@ -51,16 +71,37 @@ export function SearchScreen() {
           followingIds,
         );
       }),
-    [posts, user?.id, authorPrivacy, followingIds],
+    [posts, user, authorPrivacy, followingIds],
   );
 
   const people = useMemo<SearchPerson[]>(() => {
     const byId = new Map<string, SearchPerson>();
+    for (const person of registeredUsers) {
+      if (person.name === "あなた" && user?.id !== person.id) continue;
+      if (user?.id !== person.id) {
+        if (!(person.id in authorPrivacy)) continue;
+        if (
+          !canViewAuthorPosts(
+            user?.id ?? null,
+            person.id,
+            authorPrivacy[person.id] === true,
+            followingIds,
+          )
+        ) {
+          continue;
+        }
+      }
+      byId.set(person.id, {
+        id: person.id,
+        name: person.name,
+        postCount: 0,
+      });
+    }
     for (const post of visiblePosts) {
       const current = byId.get(post.authorId);
       if (current) {
         current.postCount += 1;
-        if (current.name === "ユーザー" && post.authorName.trim()) {
+        if ((!current.name || current.name === "ユーザー") && post.authorName.trim()) {
           current.name = post.authorName.trim();
         }
         continue;
@@ -72,7 +113,7 @@ export function SearchScreen() {
       });
     }
     return [...byId.values()].sort((left, right) => left.name.localeCompare(right.name, "ja"));
-  }, [visiblePosts]);
+  }, [authorPrivacy, followingIds, registeredUsers, user, visiblePosts]);
 
   const matchedPeople = useMemo(() => {
     if (!normalizedQuery) return people;
