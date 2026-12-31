@@ -206,49 +206,57 @@ export function TeamScreen({ teamId }: { teamId: string }) {
             <button
               type="button"
               onClick={openInviteSheet}
-              className="text-sm font-semibold text-ink"
+              className="px-1 text-sm font-semibold text-ink"
             >
               招待
             </button>
           ) : null
         }
       />
-      <main className="page-content flex flex-1 flex-col gap-5 pb-40 pt-4">
-        {screenLoading ? <p className="text-sm text-soft">読み込み中…</p> : null}
-        {error ? <p className="text-sm leading-6 text-soft">{error}</p> : null}
+      <main className="flex flex-1 flex-col pb-40">
+        {screenLoading ? <p className="px-5 pt-4 text-sm text-soft">読み込み中…</p> : null}
+        {error ? <p className="px-5 pt-4 text-sm leading-6 text-soft">{error}</p> : null}
         {team && !screenLoading ? (
           <>
-            <section>
-              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-soft">
+            <section className="border-b border-line px-5 py-5">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-soft">
                 レベル {formatTeamLevel(team.level)}
               </p>
-              <p className="mt-3 text-sm text-soft">今日の担当</p>
-              <p className="mt-1 text-[16px] font-bold text-ink">
-                {setterId ? memberLabel(setterId) || "ユーザー" : "未定"}
-              </p>
-              <p className="mt-4 text-sm text-soft">今日の目標</p>
-              <p className="mt-1 text-[16px] font-bold text-ink">{day?.goal ?? "未設定"}</p>
+              <div className="mt-4 grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-[12px] text-soft">今日の担当</p>
+                  <p className="mt-1 text-[16px] font-semibold tracking-[-0.01em] text-ink">
+                    {setterId ? memberLabel(setterId) || "ユーザー" : "未定"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[12px] text-soft">今日の目標</p>
+                  <p className="mt-1 text-[16px] font-semibold tracking-[-0.01em] text-ink">{day?.goal ?? "未設定"}</p>
+                </div>
+              </div>
             </section>
 
-            {isSetter ? (
-              <TeamGoalEditor
-                key={day?.goal ?? "empty"}
-                busy={goalBusy}
-                error={goalError}
-                initialGoal={day?.goal ?? ""}
-                onSave={handleSaveGoal}
-              />
-            ) : (
-              <p className="text-sm leading-6 text-soft">今日の担当者が目標を決めます。</p>
-            )}
+            <section className="flex flex-col gap-4 border-b border-line px-5 py-5">
+              {isSetter ? (
+                <TeamGoalEditor
+                  key={day?.goal ?? "empty"}
+                  busy={goalBusy}
+                  error={goalError}
+                  initialGoal={day?.goal ?? ""}
+                  onSave={handleSaveGoal}
+                />
+              ) : (
+                <p className="text-sm leading-6 text-soft">今日の担当者が目標を決めます。</p>
+              )}
 
-            <TeamProofRecorder teamId={team.id} canRecord={canRecord} />
-            {selfCompleted ? (
-              <p className="text-sm leading-6 text-soft">今日の達成動画を保存しました。</p>
-            ) : null}
-            {!day?.goal ? (
-              <p className="text-sm leading-6 text-soft">今日の目標が決まると達成を録画できます。</p>
-            ) : null}
+              <TeamProofRecorder teamId={team.id} canRecord={canRecord} />
+              {selfCompleted ? (
+                <p className="text-sm leading-6 text-soft">今日の達成動画を保存しました。</p>
+              ) : null}
+              {!day?.goal ? (
+                <p className="text-sm leading-6 text-soft">今日の目標が決まると達成を録画できます。</p>
+              ) : null}
+            </section>
 
             <TeamMemberStatusList
               team={team}
@@ -259,14 +267,16 @@ export function TeamScreen({ teamId }: { teamId: string }) {
             />
 
             {uid && team.ownerId !== uid ? (
-              <button
-                type="button"
-                onClick={() => void handleLeave()}
-                disabled={leaveBusy}
-                className="btn-secondary mb-4 w-full scroll-mb-40 disabled:opacity-60"
-              >
-                {leaveBusy ? "退出中…" : "チームを抜ける"}
-              </button>
+              <div className="px-5 py-5">
+                <button
+                  type="button"
+                  onClick={() => void handleLeave()}
+                  disabled={leaveBusy}
+                  className="btn-secondary mb-4 w-full scroll-mb-40 disabled:opacity-60"
+                >
+                  {leaveBusy ? "退出中…" : "チームを抜ける"}
+                </button>
+              </div>
             ) : null}
           </>
         ) : null}

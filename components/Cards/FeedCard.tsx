@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Heart, MessageCircle } from "lucide-react";
 import { ShareButton } from "@/components/Share/ShareButton";
@@ -121,35 +121,78 @@ function FeedPhoto({
   );
 }
 
+function InlineClip({ src, poster }: { src: string; poster?: string | null }) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const tryPlay = () => {
+      video.muted = true;
+      void video.play().catch(() => undefined);
+    };
+    video.addEventListener("loadeddata", tryPlay);
+    tryPlay();
+    return () => {
+      video.removeEventListener("loadeddata", tryPlay);
+    };
+  }, [src]);
+
+  return (
+    <video
+      ref={videoRef}
+      key={src}
+      src={src}
+      poster={poster ?? undefined}
+      muted
+      loop
+      autoPlay
+      playsInline
+      preload="auto"
+      className="pointer-events-none h-full w-full bg-black object-contain"
+    />
+  );
+}
+
 function VideoPanel({
   uri,
+  videoUri,
   label,
   elapsed,
   date,
+  onPress,
 }: {
   uri: string | null;
+  videoUri?: string | null;
   label: "開始" | "終了";
   elapsed: string;
   date: string;
+  onPress?: () => void;
 }) {
+  const playableSrc = videoUri || (uri && isVideoUri(uri) ? uri : null);
+  const media = playableSrc ? (
+    <InlineClip src={playableSrc} poster={uri} />
+  ) : uri ? (
+    <FeedPhoto uri={uri} label={label} />
+  ) : (
+    <div className="flex h-full w-full items-center justify-center">
+      <span className="text-5xl text-white/15">▶</span>
+    </div>
+  );
+
+  const canExpandVideo = Boolean(onPress && playableSrc);
+
   return (
     <div className="relative aspect-[9/16] min-w-0 overflow-hidden rounded-[24px] border border-white/10 bg-[#1b1b1b]">
-      {uri && isVideoUri(uri) ? (
-        <video
-          key={uri}
-          src={uri}
-          controls
-          playsInline
-          preload="auto"
-          className="h-full w-full bg-black object-contain"
+      {media}
+      {canExpandVideo ? (
+        <button
+          type="button"
+          aria-label={`${label}の動画を拡大`}
+          onClick={onPress}
+          className="absolute inset-0"
         />
-      ) : uri ? (
-        <FeedPhoto uri={uri} label={label} />
-      ) : (
-        <div className="flex h-full w-full items-center justify-center">
-          <span className="text-5xl text-white/15">▶</span>
-        </div>
-      )}
+      ) : null}
 
       <div className="pointer-events-none absolute bottom-3 left-3 flex flex-col rounded-2xl bg-black/75 px-3 py-1 font-mono text-[12px] font-bold tracking-[0.08em] text-white">
         <span>{label} ・ {elapsed}</span>
@@ -367,9 +410,9 @@ export function FeedCard({
     [momentPhotos.length],
   );
   const previews = useMemo(() => {
-    const next: Record<string, { photoUri: string | null; date?: string }> = {
-      start: { photoUri: startVideoUri, date: startDate },
-      end: { photoUri: endVideoUri, date: endDate },
+    const next: Record<string, { photoUri: string | null; videoUri?: string | null; date?: string }> = {
+      start: { photoUri: startVideoUri, videoUri: clipUris.start, date: startDate },
+      end: { photoUri: endVideoUri, videoUri: clipUris.end, date: endDate },
     };
     momentPhotos.forEach((moment, index) => {
       next[momentSlot(index + 1)] = {
@@ -378,7 +421,7 @@ export function FeedCard({
       };
     });
     return next;
-  }, [endDate, endVideoUri, momentPhotos, startDate, startFallbackAt, startVideoUri]);
+  }, [clipUris.end, clipUris.start, endDate, endVideoUri, momentPhotos, startDate, startFallbackAt, startVideoUri]);
   const {
     comments,
     loading: commentsLoading,
@@ -499,16 +542,34 @@ export function FeedCard({
           <div className="grid grid-cols-2 gap-3">
             <VideoPanel
               uri={startVideoUri}
+              videoUri={clipUris.start}
               label="開始"
               elapsed={startElapsed}
               date={startDate}
+              onPress={() => {
+                if (!clipUris.start) return;
+                setClipPlayer({
+                  src: clipUris.start,
+                  poster: startPhotoUrl ?? "",
+                  alt: "開始",
+                });
+              }}
             />
 
             <VideoPanel
               uri={endVideoUri}
+              videoUri={clipUris.end}
               label="終了"
               elapsed={endElapsed}
               date={endDate}
+              onPress={() => {
+                if (!clipUris.end) return;
+                setClipPlayer({
+                  src: clipUris.end,
+                  poster: quest?.endPhoto?.uri ?? "",
+                  alt: "終了",
+                });
+              }}
             />
           </div>
 
@@ -558,25 +619,25 @@ export function FeedCard({
               setLightbox({ src: photoUri, alt: captureSlotLabel(slot) });
             }}
           />
-
-          {lightbox ? (
-            <PhotoLightbox
-              src={lightbox.src}
-              alt={lightbox.alt}
-              onClose={() => setLightbox(null)}
-            />
-          ) : null}
-
-          {clipPlayer ? (
-            <VideoLightbox
-              src={clipPlayer.src}
-              poster={clipPlayer.poster}
-              alt={clipPlayer.alt}
-              onClose={() => setClipPlayer(null)}
-            />
-          ) : null}
         </>
       )}
+
+      {lightbox ? (
+        <PhotoLightbox
+          src={lightbox.src}
+          alt={lightbox.alt}
+          onClose={() => setLightbox(null)}
+        />
+      ) : null}
+
+      {clipPlayer ? (
+        <VideoLightbox
+          src={clipPlayer.src}
+          poster={clipPlayer.poster}
+          alt={clipPlayer.alt}
+          onClose={() => setClipPlayer(null)}
+        />
+      ) : null}
 
       <div className="mt-4 flex items-center gap-6">
         <button

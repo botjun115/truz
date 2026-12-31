@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Plus, Square } from "lucide-react";
+import { VideoPlayer } from "@/components/Video/VideoPlayer";
 import {
   captureSlotLabel,
   type CaptureSlot,
@@ -10,6 +11,7 @@ import {
 
 export interface FeedCardPreview {
   photoUri: string | null;
+  videoUri?: string | null;
   date?: string;
 }
 
@@ -50,17 +52,21 @@ function cardSizeForRow(rowWidth: number): { width: number; height: number } {
 function CardFace({
   slot,
   photoUri,
+  videoUri,
   elapsed,
   date,
 }: {
   slot: CaptureSlot;
   photoUri: string | null;
+  videoUri?: string | null;
   elapsed?: string;
   date?: string;
 }) {
   return (
     <div className="relative h-full w-full overflow-hidden rounded-[22px] border border-white/35 bg-black">
-      {photoUri ? (
+      {videoUri ? (
+        <VideoPlayer src={videoUri} poster={photoUri ?? undefined} className="pointer-events-none" />
+      ) : photoUri ? (
         <img
           src={photoUri}
           alt={captureSlotLabel(slot)}
@@ -69,7 +75,7 @@ function CardFace({
           className="h-full w-full object-cover"
         />
       ) : null}
-      {photoUri ? (
+      {photoUri || videoUri ? (
         <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-12px)] flex-col font-mono text-[10px] font-semibold tracking-[0.08em] text-white drop-shadow">
           <span>{elapsed ? `${captureSlotLabel(slot)} ・ ${elapsed}` : captureSlotLabel(slot)}</span>
           {date ? <span>{date}</span> : null}
@@ -231,8 +237,9 @@ export function FeedCardStack({
     if (Math.abs(dx) >= 8 || Math.abs(dy) >= 8) return;
     const tappedSlot = slotAtPoint(event.clientX, event.clientY);
     if (!tappedSlot) return;
-    const photoUri = previewFor(previews, tappedSlot).photoUri;
-    if (photoUri) onPhotoPress?.(tappedSlot, photoUri);
+    const preview = previewFor(previews, tappedSlot);
+    const mediaUri = preview.photoUri || preview.videoUri;
+    if (mediaUri) onPhotoPress?.(tappedSlot, mediaUri);
   };
 
   const slotAtPoint = (x: number, y: number): CaptureSlot | null => {
@@ -340,6 +347,7 @@ export function FeedCardStack({
                     <CardFace
                       slot={slot}
                       photoUri={previewFor(previews, slot).photoUri}
+                      videoUri={previewFor(previews, slot).videoUri}
                       elapsed={elapsedFor(slot, startElapsed, endElapsed)}
                       date={previewFor(previews, slot).date}
                     />
@@ -357,6 +365,7 @@ export function FeedCardStack({
             <CardFace
               slot="end"
               photoUri={previewFor(previews, "end").photoUri}
+              videoUri={previewFor(previews, "end").videoUri}
               elapsed={endElapsed}
               date={previewFor(previews, "end").date}
             />

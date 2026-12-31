@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Users } from "lucide-react";
+import { ChevronRight, Users } from "lucide-react";
 import { EmptyState } from "@/components/Feedback/EmptyState";
 import { Header } from "@/components/Header/Header";
 import { NavigationBar } from "@/components/Navigation/NavigationBar";
@@ -146,28 +146,28 @@ export function TeamListScreen() {
               setCreateError(null);
               setCreateOpen(true);
             }}
-            className="text-sm font-semibold text-ink"
+            className="px-1 text-sm font-semibold text-ink"
           >
             作成
           </button>
         }
       />
-      <main className="page-content flex flex-1 flex-col gap-6 pb-24 pt-4">
-        {error ? <p className="text-sm leading-6 text-soft">{error}</p> : null}
-        {listLoading ? <p className="text-sm text-soft">読み込み中…</p> : null}
+      <main className="flex flex-1 flex-col pb-24">
+        {error ? <p className="px-5 pt-4 text-sm leading-6 text-soft">{error}</p> : null}
+        {listLoading ? <p className="px-5 pt-4 text-sm text-soft">読み込み中…</p> : null}
 
         {visibleInvites.length > 0 ? (
           <section>
-            <h2 className="mb-3 font-mono text-xs font-semibold uppercase tracking-widest text-soft">
+            <h2 className="px-5 pb-2 pt-5 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-soft">
               招待
             </h2>
-            <ul className="flex flex-col gap-3">
+            <ul className="border-y border-line">
               {visibleInvites.map((invite) => (
-                <li key={invite.id} className="rounded-card border border-line bg-surface p-4">
-                  <p className="text-[16px] font-bold text-ink">
+                <li key={invite.id} className="border-b border-line bg-surface px-5 py-4 last:border-b-0">
+                  <p className="text-[16px] font-semibold tracking-[-0.01em] text-ink">
                     {visibleTeamNames[invite.teamId] ?? "チーム"}
                   </p>
-                  <p className="mt-1 text-sm text-soft">
+                  <p className="mt-1 text-[13px] text-soft">
                     {visibleFromNames[invite.fromId] ?? invite.fromName}さんからの招待
                   </p>
                   <div className="mt-3 flex gap-2">
@@ -195,35 +195,38 @@ export function TeamListScreen() {
         ) : null}
 
         {!listLoading && visibleTeams.length === 0 && visibleInvites.length === 0 ? (
-          <EmptyState
-            icon={<Users size={32} strokeWidth={1.6} />}
-            title="まだチームがありません"
-            description="チームを作るか、フォロー中の人からの招待を待ってください。"
-            action={
-              <button type="button" onClick={() => setCreateOpen(true)} className="btn-primary">
-                チームを作る
-              </button>
-            }
-          />
+          <div className="px-5 pt-8">
+            <EmptyState
+              icon={<Users size={32} strokeWidth={1.6} />}
+              title="まだチームがありません"
+              description="チームを作るか、フォロー中の人からの招待を待ってください。"
+              action={
+                <button type="button" onClick={() => setCreateOpen(true)} className="btn-primary">
+                  チームを作る
+                </button>
+              }
+            />
+          </div>
         ) : null}
 
         {visibleTeams.length > 0 ? (
           <section>
-            <h2 className="mb-3 font-mono text-xs font-semibold uppercase tracking-widest text-soft">
+            <h2 className="px-5 pb-2 pt-5 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-soft">
               参加中
             </h2>
-            <ul className="flex flex-col">
+            <ul className="border-y border-line">
               {visibleTeams.map((team) => (
-                <li key={team.id}>
+                <li key={team.id} className="border-b border-line last:border-b-0">
                   <button
                     type="button"
                     onClick={() => router.push(ROUTES.teamDetail(team.id))}
-                    className="flex w-full items-center justify-between py-3 text-left"
+                    className="flex w-full appearance-none items-center justify-between bg-surface px-5 py-4 text-left"
                   >
                     <span>
-                      <span className="block text-[16px] font-bold text-ink">{team.name}</span>
-                      <span className="block text-[13px] text-soft">{team.memberIds.length}人</span>
+                      <span className="block text-[16px] font-semibold tracking-[-0.01em] text-ink">{team.name}</span>
+                      <span className="mt-0.5 block text-[13px] text-soft">{team.memberIds.length}人</span>
                     </span>
+                    <ChevronRight size={18} className="shrink-0 text-faint" />
                   </button>
                 </li>
               ))}

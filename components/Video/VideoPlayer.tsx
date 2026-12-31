@@ -20,18 +20,26 @@ export function VideoPlayer({ src, poster, className = "", objectPosition, onErr
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !onError) return;
+    if (!video) return;
 
     const report = () => {
-      onError();
+      onError?.();
     };
+    const tryPlay = () => {
+      video.muted = true;
+      void video.play().catch((error: unknown) => {
+        if (error instanceof DOMException && (error.name === "AbortError" || error.name === "NotAllowedError")) {
+          return;
+        }
+      });
+    };
+
     video.addEventListener("error", report);
-    void video.play().catch((error: unknown) => {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      report();
-    });
+    video.addEventListener("loadeddata", tryPlay);
+    tryPlay();
     return () => {
       video.removeEventListener("error", report);
+      video.removeEventListener("loadeddata", tryPlay);
     };
   }, [src, onError]);
 
@@ -54,7 +62,7 @@ export function VideoPlayer({ src, poster, className = "", objectPosition, onErr
       muted
       loop
       playsInline
-      preload="metadata"
+      preload="auto"
       className={`h-full w-full bg-black object-cover ${className}`}
       style={{ borderRadius: "inherit", ...(objectPosition ? { objectPosition } : {}) }}
     />
