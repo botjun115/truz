@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { SwitchCamera } from "lucide-react";
 import { CameraView } from "@/components/Camera/CameraView";
 import { useCamera } from "@/hooks/useCamera";
 import { recordShortClip } from "@/lib/captureLiveClip";
@@ -25,6 +26,8 @@ export function TeamProofRecorder({
   const [error, setError] = useState<string | null>(null);
   const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string | null>(null);
   const recordingRef = useRef(false);
+  const stopRecordingRef = useRef<AbortController | null>(null);
+  const [recording, setRecording] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -88,7 +91,11 @@ export function TeamProofRecorder({
   };
 
   const recordProof = async () => {
-    if (busy || recordingRef.current) return;
+    if (recordingRef.current) {
+      stopRecordingRef.current?.abort();
+      return;
+    }
+    if (busy) return;
     if (uploadedVideoUrl) {
       await retryCompletion();
       return;
@@ -105,12 +112,15 @@ export function TeamProofRecorder({
       return;
     }
 
+    const stopController = new AbortController();
+    stopRecordingRef.current = stopController;
     recordingRef.current = true;
+    setRecording(true);
     setBusy(true);
     setError(null);
-    setStatus("10秒録画しています…");
+    setStatus("録画中です。もう一度押すと止まります。");
     try {
-      const clip = await recordShortClip(liveStream, TEAM_PROOF_DURATION_MS);
+      const clip = await recordShortClip(liveStream, TEAM_PROOF_DURATION_MS, stopController.signal);
       const contentType = videoUploadContentType(clip.type);
       if (!contentType) {
         throw new Error("この動画形式は保存できません。");
@@ -140,7 +150,9 @@ export function TeamProofRecorder({
       setError(recordError instanceof Error ? recordError.message : "達成動画を保存できませんでした。");
       setStatus(null);
     } finally {
+      stopRecordingRef.current = null;
       recordingRef.current = false;
+      setRecording(false);
       setBusy(false);
     }
   };
@@ -180,6 +192,17 @@ export function TeamProofRecorder({
       {open ? (
         <div className="fixed inset-0 z-50 bg-black">
           <CameraView videoRef={camera.videoRef} status={camera.status} error={camera.error}>
+            <button
+              type="button"
+              onClick={() => {
+                void camera.flip();
+              }}
+              disabled={busy || camera.status !== "live"}
+              aria-label={camera.facingMode === "user" ? "外カメラに切り替え" : "内カメラに切り替え"}
+              className="absolute right-4 top-[calc(env(safe-area-inset-top)+16px)] z-30 flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-black text-white disabled:opacity-50"
+            >
+              <SwitchCamera size={22} />
+            </button>
             <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 bg-gradient-to-t from-black/80 to-transparent px-5 pb-10 pt-16">
               {status ? <p className="text-center text-sm text-white">{status}</p> : null}
               {error ? <p className="text-center text-sm text-white">{error}</p> : null}
@@ -191,10 +214,16 @@ export function TeamProofRecorder({
               <button
                 type="button"
                 onClick={() => void recordProof()}
-                disabled={busy || (!waitingToSave && camera.status !== "live")}
+                disabled={(busy && !recording) || (!waitingToSave && camera.status !== "live")}
                 className="btn-primary w-full disabled:opacity-60"
               >
-                {busy ? (waitingToSave ? "保存中…" : "録画中…") : waitingToSave ? "達成を保存する" : "10秒録画する"}
+                {recording
+                  ? "録画を止める"
+                  : busy
+                    ? "保存中…"
+                    : waitingToSave
+                      ? "達成を保存する"
+                      : "10秒録画する"}
               </button>
               <button
                 type="button"

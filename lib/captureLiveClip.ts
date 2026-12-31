@@ -30,6 +30,7 @@ export function recordedVideoUploadType(recordedType: string): VideoContentType 
 export async function recordShortClip(
   stream: MediaStream,
   durationMs = RECORD_DURATION_MS,
+  signal?: AbortSignal,
 ): Promise<Blob> {
   if (typeof MediaRecorder === "undefined") {
     throw new Error("このブラウザーは動画録画に対応していません。");
@@ -68,17 +69,35 @@ export async function recordShortClip(
       resolve(next);
     };
 
-    recorder.start(250);
-    window.setTimeout(() => {
-      if (recorder.state === "recording") {
-        try {
-          recorder.requestData();
-        } catch {
-          // Safari may not support requestData.
-        }
-        recorder.stop();
+    const stopRecording = () => {
+      if (recorder.state !== "recording") return;
+      try {
+        recorder.requestData();
+      } catch {
+        // Safari may not support requestData.
       }
-    }, durationMs);
+      recorder.stop();
+    };
+
+    recorder.start(250);
+    const timer = window.setTimeout(stopRecording, durationMs);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      stopRecording();
+    };
+    if (signal?.aborted) {
+      onAbort();
+    } else {
+      signal?.addEventListener("abort", onAbort, { once: true });
+    }
+    recorder.addEventListener(
+      "stop",
+      () => {
+        window.clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+      },
+      { once: true },
+    );
   });
 
   return blob;

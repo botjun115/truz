@@ -12,6 +12,7 @@ import {
   teamStoreDisplayName,
   teamStoreGet,
 } from "@/lib/server/teamFirestore";
+import { creditProfileForTeamCompletion } from "@/lib/server/teamLevel";
 import {
   teamCompleteMessage,
   teamCompleteNotificationId,
@@ -146,6 +147,15 @@ export async function completeTeamProof(input: {
   });
   if (created === "exists") {
     throw new TeamCompleteError(409, "already-completed", "今日はすでに達成しています。");
+  }
+
+  try {
+    await creditProfileForTeamCompletion(uid, completionId);
+  } catch (error) {
+    console.error(
+      "[TRUZ] team profile level credit failed:",
+      error instanceof Error ? error.name : "unknown",
+    );
   }
 
   const actorName = await teamStoreDisplayName(uid);

@@ -220,6 +220,7 @@ export function ProfileScreen({ userId }: { userId?: string }) {
           followerCount={levelStats.followerCount}
           shareCount={levelStats.shareCount}
           commentCount={levelStats.commentCount}
+          teamDayCount={levelStats.teamDayCount}
           action={
             !isOwnProfile && user && viewedUserId ? (
               <FollowButton

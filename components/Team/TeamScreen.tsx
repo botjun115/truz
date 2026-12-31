@@ -16,7 +16,6 @@ import { useUserProfile } from "@/hooks/useUserProfile";
 import { db } from "@/lib/firebase/firebase";
 import { loadUserDisplayNames } from "@/lib/follows";
 import { tokyoDateParts } from "@/lib/questCheckin";
-import { formatTeamLevel } from "@/lib/teamLevel";
 import { subscribeTeamCompletions } from "@/lib/teamCompletions";
 import { setTeamDailyGoal, subscribeTeamDay, teamSetterId, tokyoDayNumber } from "@/lib/teamDays";
 import { isTeamCompletionVisible } from "@/lib/teamCompletionExpiry";
@@ -237,10 +236,7 @@ export function TeamScreen({ teamId }: { teamId: string }) {
         {team && !screenLoading ? (
           <>
             <section className="border-b border-line px-5 py-5">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-soft">
-                レベル {formatTeamLevel(team.level)}
-              </p>
-              <div className="mt-4 grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <p className="text-[12px] text-soft">今日の担当</p>
                   <p className="mt-1 text-[16px] font-semibold tracking-[-0.01em] text-ink">
