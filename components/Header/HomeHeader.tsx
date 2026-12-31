@@ -18,7 +18,7 @@ export interface HomeHeaderProps {
   followingAvatars?: Record<string, string>;
 }
 
-/** Home専用ヘッダー: 左上プロフィールアイコン + ロゴ + フォロー中 + タブ */
+/** Home専用ヘッダー: 左上プロフィールアイコン + ロゴ + フォロー中 + タブ + チーム */
 export function HomeHeader({
   tab,
   onTabChange,
@@ -53,16 +53,9 @@ export function HomeHeader({
             names={followingNames}
             avatars={followingAvatars}
           />
-          <button
-            type="button"
-            onClick={() => router.push(ROUTES.team)}
-            className="ml-auto shrink-0 text-sm font-semibold text-ink"
-          >
-            チーム
-          </button>
         </div>
         <div className="mt-4">
-          <FeedTabs tab={tab} onChange={onTabChange} />
+          <FeedTabs tab={tab} onChange={onTabChange} onOpenTeam={() => router.push(ROUTES.team)} />
         </div>
       </div>
     </header>

@@ -11,10 +11,11 @@ const TABS: readonly { key: FeedTab; label: string }[] = [
 export interface FeedTabsProps {
   tab: FeedTab;
   onChange: (tab: FeedTab) => void;
+  onOpenTeam: () => void;
 }
 
 /** Following / For You タブ(アクティブなアンダーラインがスプリングでスライド) */
-export function FeedTabs({ tab, onChange }: FeedTabsProps) {
+export function FeedTabs({ tab, onChange, onOpenTeam }: FeedTabsProps) {
   return (
     <div className="flex gap-7">
       {TABS.map(({ key, label }) => {
@@ -40,6 +41,13 @@ export function FeedTabs({ tab, onChange }: FeedTabsProps) {
           </button>
         );
       })}
+      <button
+        type="button"
+        onClick={onOpenTeam}
+        className="relative pb-3 text-[15px] font-semibold text-faint transition-colors hover:text-soft"
+      >
+        チーム
+      </button>
     </div>
   );
 }
